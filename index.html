@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#062816">
+<meta name="robots" content="noindex">
+<title>ILUMI | Gerador de Artes</title>
+<link rel="icon" href="logo-ilumi-verde.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--verde:#009E3E;--verde-t:#007A30;--escuro:#062816;--escuro2:#0A3A20;--lima:#B2DE26;--tinta:#0B1F14;--sub:#4A6153;--linha:#CFDDD4;--claro:#EDF5F0;--erro:#B3261E;--barra:76px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:var(--tinta);font:500 16px/1.5 Montserrat,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.15;font-weight:800;text-wrap:balance}
+h2{font-size:22px}h1{font-size:32px}
+small,.sub{color:var(--sub);font-size:14px}
+:focus-visible{outline:3px solid var(--lima);outline-offset:2px;box-shadow:0 0 0 2px var(--escuro)}
+
+header{position:sticky;top:0;z-index:20;background:var(--escuro);color:#fff;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+header>div{max-width:1240px;margin:auto;height:62px;display:flex;align-items:center;gap:14px}
+header img{height:24px;width:auto;display:block}
+header b{font-weight:600;font-size:15px}
+#banco{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:7px;color:#D5E9DC;text-align:right}
+#banco::before{content:"";width:9px;height:9px;border-radius:50%;background:#F2C230;flex:none}
+#banco.ok::before{background:var(--lima)}#banco.erro::before{background:#FF7B70}
+
+nav{position:fixed;inset:auto 0 0;z-index:21;background:#fff;border-top:1px solid var(--linha);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;min-height:58px;padding:6px 4px;font-size:13px;font-weight:600;color:var(--sub);display:grid;justify-items:center;align-content:center;gap:2px}
+nav button[aria-current]{color:var(--verde-t);box-shadow:inset 0 3px var(--verde)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+main{max-width:1240px;margin:auto;padding:22px max(16px,env(safe-area-inset-right)) calc(170px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#criar{display:grid;gap:34px;grid-template-areas:"tpl" "prod" "prev" "pers"}
+#criar>*{scroll-margin-top:80px}
+.s-tpl{grid-area:tpl}.s-prod{grid-area:prod}.s-prev{grid-area:prev}.s-pers{grid-area:pers}
+section>h2{margin-bottom:12px}
+
+.tpls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tpls button{border:0;background:none;padding:0;text-align:left;display:grid;gap:8px;align-content:start}
+.tpls canvas{width:100%;height:auto;display:block;border-radius:12px;background:var(--verde)}
+.tpls button[aria-pressed=true] canvas{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--verde)}
+.tpls b{font-size:14px;line-height:1.25}.tpls small{display:none}
+
+.campo{display:grid;gap:6px}.campo label,legend{font-weight:700;font-size:15px;padding:0}
+input[type=text],input[type=search],input[type=tel],input[type=email],textarea{width:100%;min-height:48px;padding:11px 14px;border:1.5px solid #8FA598;border-radius:12px;background:#fff;font-size:16px}
+textarea{resize:vertical;line-height:1.45}
+input:focus,textarea:focus{outline:3px solid var(--lima);outline-offset:0;border-color:var(--escuro);box-shadow:none}
+.erro input{border-color:var(--erro)}.msg{color:var(--erro);font-size:14px;font-weight:600}
+.busca{position:relative}.busca input{padding-left:46px;min-height:54px}.busca svg{position:absolute;left:14px;top:16px;color:var(--sub)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button,.sug button{flex:none;min-height:44px;padding:0 16px;border:1.5px solid var(--linha);border-radius:22px;background:#fff;font-size:14px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--escuro);border-color:var(--escuro);color:#fff}
+#atual{margin-bottom:12px;display:flex;gap:14px;align-items:center;background:var(--claro);border-radius:16px;padding:12px}
+#atual img,.res img{background:var(--verde);border-radius:10px;object-fit:contain;padding:5px;flex:none}
+#atual img{width:72px;height:72px}#atual div{flex:1}#atual b{display:block;line-height:1.3}
+.res{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:430px;overflow:auto;overscroll-behavior:contain}
+.res button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;border:0;background:none;border-radius:12px;padding:8px}
+.res button:hover,.res button:focus-visible{background:var(--claro)}
+.res img{width:56px;height:56px}.res b{display:block;font-size:15px;line-height:1.3;font-weight:700}
+.vazio{padding:20px 0;color:var(--sub)}
+
+.palco{background:var(--claro);border-radius:20px;padding:16px;display:grid;gap:14px;justify-items:center}
+.palco canvas{max-width:100%;max-height:72vh;width:auto;height:auto;display:block;border-radius:6px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%;background:var(--escuro);border-radius:14px;padding:4px}
+.seg button{border:0;background:none;color:#fff;border-radius:11px;min-height:50px;padding:4px;font-size:14px;font-weight:700;line-height:1.25}
+.seg small{display:block;color:#BFD6C8;font-size:13px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--lima);color:var(--escuro)}.seg button[aria-pressed=true] small{color:var(--escuro)}
+.fotos{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.fotos button{border:2px solid transparent;border-radius:10px;padding:3px;background:var(--verde)}.fotos button[aria-pressed=true]{border-color:var(--lima)}.fotos img{width:48px;height:48px;object-fit:contain;display:block}
+
+.form{display:grid;gap:22px}
+.sug{display:grid;gap:8px}.sug button{border-radius:12px;text-align:left;padding:9px 14px;font-weight:500;line-height:1.4}
+fieldset{border:0;margin:0;padding:0}fieldset legend{margin-bottom:4px}
+.op{display:flex;gap:12px;align-items:flex-start;padding:11px 4px;border-bottom:1px solid var(--linha);cursor:pointer;line-height:1.4}
+.op input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--verde);flex:none}
+.op:has(:disabled){opacity:.5;cursor:default}
+.duo{display:grid;gap:18px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.link{border:0;background:none;padding:8px 0;color:var(--verde-t);font-weight:700;font-size:14px;text-decoration:underline;text-underline-offset:3px;justify-self:start;min-height:40px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:0 20px;border-radius:26px;border:2px solid transparent;font-weight:800;font-size:15px;line-height:1.15;text-decoration:none}
+.p{background:var(--verde-t);color:#fff}.p:hover{background:#00662A}.g{background:#fff;border-color:var(--escuro);color:var(--escuro)}.g:hover{background:var(--claro)}
+.btn:disabled{opacity:.55;cursor:progress}
+#acoes{position:fixed;inset:auto 0 calc(58px + env(safe-area-inset-bottom));z-index:19;background:#fff;border-top:1px solid var(--linha);padding:10px 16px;display:grid;grid-template-columns:auto 1fr 1fr;gap:10px;align-items:center}
+#mini{border:0;padding:0;background:none;height:52px}#mini canvas{height:52px;width:auto;display:block;border-radius:5px}
+#acoes .btn{padding:0 10px}
+
+.dados{max-width:680px;display:grid;gap:22px}
+.hist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:20px 14px;margin-top:20px}
+.hist img{width:100%;border-radius:10px;display:block}.hist>div>button:first-child{border:0;background:none;padding:0;text-align:left;width:100%;display:grid;gap:8px}.hist b{font-size:14px;line-height:1.3}
+
+dialog{border:0;padding:0;margin:auto;width:min(1080px,100%);max-width:100%;max-height:100dvh;background:#fff;color:inherit;border-radius:22px}
+dialog::backdrop{background:rgba(3,20,10,.72)}
+dialog>header{position:sticky;background:#fff;color:inherit;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;z-index:2}
+.x{width:46px;height:46px;border-radius:50%;border:0;background:var(--claro);display:grid;place-items:center}
+#saida{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;padding:4px 18px 22px;justify-items:center}
+#saida>div{display:grid;gap:10px;width:100%;max-width:380px;align-content:start}
+#saida img{width:100%;max-height:56vh;object-fit:contain;border-radius:10px;background:var(--claro)}
+.par{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.par .btn{min-height:46px;padding:0 6px;font-size:14px}
+#todas{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--linha);padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#aviso{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));translate:-50% 0;z-index:50;background:var(--escuro);color:#fff;border-radius:14px;padding:13px 20px;font-weight:600;font-size:15px;width:max-content;max-width:calc(100vw - 32px);border:0;margin:0;inset-inline-end:auto;top:auto}
+
+@media(max-width:699px){dialog{border-radius:22px 22px 0 0;margin-bottom:0}}
+@media(min-width:700px){
+  .tpls{gap:20px}.tpls b{font-size:16px}.tpls small{display:block}.duo{grid-template-columns:1fr 1fr}
+}
+@media(min-width:960px){
+  nav{position:fixed;inset:0 auto auto 50%;translate:-50% 0;border:0;background:none;width:auto;grid-template-columns:repeat(3,auto);height:62px;padding:0}
+  nav button{grid-auto-flow:column;align-items:center;gap:8px;color:#D5E9DC;padding:0 16px;font-size:14px;min-height:62px}nav svg.i{width:18px;height:18px}
+  nav button[aria-current]{color:#fff;box-shadow:inset 0 -4px var(--lima)}
+  main{padding-top:32px;padding-bottom:60px}
+  #criar{grid-template-columns:minmax(0,1fr) 440px;grid-template-areas:"tpl prev" "prod prev" "pers prev";grid-template-rows:auto auto 1fr;gap:40px 48px}
+  .s-prev{position:sticky;top:82px;align-self:start}.palco canvas{max-height:calc(100vh - 330px)}
+  .tpls canvas{max-width:230px}
+  #acoes{position:static;border:0;padding:14px 0 0;grid-template-columns:1fr 1fr}#mini{display:none}
+  #aviso{bottom:40px}
+}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}.btn,.tpls canvas{transition:background .15s,box-shadow .15s}}
+@media(max-width:480px){header>div{gap:10px}header img{height:20px}header b{font-size:14px;white-space:nowrap}#banco{font-size:13px;white-space:nowrap;gap:5px}}
+</style>
+</head>
+<body>
+<header><div><img src="logo-ilumi-branco.png" alt="ILUMI" width="83" height="24" style="width:auto"><b id="marca">Gerador de Artes</b><span id="banco" role="status">Conectando ao banco…</span></div></header>
+
+<nav aria-label="Menu principal">
+  <button data-aba="criar" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Criar nova arte</button>
+  <button data-aba="dados"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Meus dados</button>
+  <button data-aba="historico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Histórico</button>
+</nav>
+
+<main>
+  <div id="criar">
+    <section class="s-tpl"><h2>Escolha o modelo</h2><div class="tpls" id="tpls"></div></section>
+
+    <section class="s-prod"><h2>Selecione o produto</h2>
+      <div id="atual" hidden></div>
+      <div id="procura">
+        <div class="busca"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.500 16.500 4.500 4.500"/></svg>
+          <input type="search" id="q" placeholder="Nome, código, categoria ou linha" aria-label="Buscar produto por nome, código, categoria ou linha" autocomplete="off" enterkeyhint="search"></div>
+        <div class="chips" id="grupos" role="group" aria-label="Filtrar por linha"></div>
+        <small id="conta" role="status"></small>
+        <ul class="res" id="res"></ul>
+      </div>
+    </section>
+
+    <section class="s-prev" aria-label="Prévia da arte">
+      <div class="palco">
+        <div class="seg" id="fmts" role="group" aria-label="Formato"></div>
+        <canvas id="previa" role="img" aria-label="Prévia da arte"></canvas>
+        <div class="fotos" id="fotos" role="group" aria-label="Foto do produto"></div>
+      </div>
+      <div id="acoes">
+        <button id="mini" aria-label="Ver a prévia"><canvas></canvas></button>
+        <button class="btn p" id="gerar">Gerar arte</button>
+        <button class="btn g" id="gerar3">Gerar os 3 modelos</button>
+      </div>
+    </section>
+
+    <section class="s-pers"><h2>Personalize</h2>
+      <div class="form">
+        <div class="campo" data-campo="chamada"><label for="chamada">Chamada comercial</label><textarea id="chamada" rows="2" maxlength="140"></textarea><div class="sug" id="sug"></div></div>
+        <div class="campo" data-campo="impacto"><label for="impacto">Chamada de impacto</label><input type="text" id="impacto" maxlength="60"></div>
+        <fieldset data-campo="dif"><legend>Diferenciais na arte</legend><small>Escolha até três. Todos vêm da ficha do produto.</small><div id="dif"></div></fieldset>
+        <fieldset data-campo="specs"><legend>Informações em destaque</legend><small>Escolha até três.</small><div id="specs"></div></fieldset>
+        <div class="campo" data-campo="desc"><label for="desc">Descrição</label><textarea id="desc" rows="4" maxlength="420"></textarea></div>
+        <div class="duo">
+          <div class="campo"><label for="preco">Preço ou condição (opcional)</label><input type="text" id="preco" maxlength="40" placeholder="Só aparece se você preencher"></div>
+          <div class="campo"><label for="extra">Informação adicional (opcional)</label><input type="text" id="extra" maxlength="70" placeholder="Ex.: prazo, pedido mínimo"></div>
+        </div>
+        <div class="campo"><label for="nome">Nome do produto na arte</label><input type="text" id="nome" maxlength="90"><small id="nomeBanco"></small></div>
+        <label class="op"><input type="checkbox" id="comQr"><span>Incluir QR Code que abre o seu WhatsApp</span></label>
+        <div><b>Seus dados de contato</b><p class="sub" id="resumoRep"></p><button class="link" data-ir="dados">Ajustar meus dados</button>
+          <button class="link" id="restaurar" style="margin-left:18px">Restaurar textos do banco</button></div>
+      </div>
+    </section>
+  </div>
+
+  <form id="dados" class="dados" hidden novalidate>
+    <div><h1>Meus dados comerciais</h1><p class="sub" style="margin-top:8px">Preencha uma vez. Eles entram em todas as artes e ficam salvos só neste aparelho.</p></div>
+    <div class="campo"><label for="r-nome">Nome completo</label><input type="text" id="r-nome" autocomplete="name" maxlength="50"><span class="msg" hidden>Informe seu nome.</span></div>
+    <div class="campo"><label for="r-fone">Telefone / WhatsApp</label><input type="tel" id="r-fone" autocomplete="tel-national" placeholder="(00) 00000-0000" maxlength="20"><span class="msg" hidden>Informe o número com DDD.</span></div>
+    <div class="campo"><label for="r-email">E-mail</label><input type="email" id="r-email" autocomplete="email" maxlength="60"></div>
+    <div class="campo"><label for="r-regiao">Região de atendimento</label><input type="text" id="r-regiao" maxlength="50" placeholder="Ex.: Interior de São Paulo"></div>
+    <div class="campo"><label for="r-insta">Instagram profissional (opcional)</label><input type="text" id="r-insta" maxlength="40" placeholder="@seuperfil" autocapitalize="off"></div>
+    <div><button class="btn p">Salvar meus dados</button></div>
+  </form>
+
+  <div id="historico" hidden><h1>Histórico de artes</h1><p class="sub" id="histTxt" style="margin-top:8px"></p><div class="hist" id="hist"></div></div>
+</main>
+
+<dialog id="pronta" aria-labelledby="prontaT"><header><h2 id="prontaT">Arte pronta</h2><button class="x" aria-label="Fechar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div id="saida"></div><div id="todas"></div></dialog>
+<div id="aviso" role="status" popover="manual"></div>
+
+<script src="config.js?v=7"></script>
+<script src="banco.js?v=7"></script>
+<script src="templates.js?v=7"></script>
+<script src="app.js?v=7"></script>
+</body>
+</html>
