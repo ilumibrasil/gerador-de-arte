@@ -42,7 +42,14 @@ function pintarJa() {
   desenharArte($('#previa'), S.tpl, S.fmt, d, 1080 * Math.min(1, .5 * Math.max(1, devicePixelRatio)));
   $('#previa').setAttribute('aria-label', `Prévia: ${TEMPLATES.find(t => t.id === S.tpl).nome}, ${S.e.nome}`);
   $$('#tpls button').forEach(b => desenharArte(b.querySelector('canvas'), b.dataset.id, '1080x1350', d, 460));
-  const m = $('#mini canvas'); desenharArte(m, S.tpl, S.fmt, d, 160);
+  const m = $('#mini canvas'); desenharArte(m, S.tpl, S.fmt, d, 160); resumir();
+}
+/* resumo do que está em uso, ao lado de cada grupo fechado */
+function resumir() {
+  const n = q => q ? q + (q > 1 ? ' escolhidos' : ' escolhido') : 'Nenhum escolhido', v = (id, t) => $('#v-' + id).textContent = t;
+  v('chamada', S.e.chamada || 'Sem chamada'); v('impacto', S.e.impacto || 'Sem chamada'); v('dif', n(S.e.dif.length)); v('specs', n(S.e.specs.length).replace(/escolhido/, 'escolhida').replace('Nenhum ', 'Nenhuma '));
+  v('preco', [S.e.preco, S.e.extra].filter(Boolean).join(', ') || 'Opcional. Só aparece se você preencher');
+  v('contato', rep.nome && foneOk() ? rep.nome + (S.qr ? ', com QR Code' : ', sem QR Code') : 'Ainda não preenchido');
 }
 async function carregarFoto() {
   const p = produto(); if (!p) return; const u = p.fotos[S.foto] || p.fotos[0], c = p.c;
@@ -59,7 +66,7 @@ function montarFixos() {
     b.dataset.id = t.id; return b;
   }));
   $('#fmts').append(...FORMATOS.map(f => {
-    const b = el('button', { onclick: () => { S.fmt = f.id; atualizar(); } }, f.nome, el('small', { textContent: f.w + ' × ' + f.h })); b.dataset.id = f.id; b.title = f.uso; return b;
+    const b = el('button', { onclick: () => { S.fmt = f.id; atualizar(); } }, el('i', { style: `aspect-ratio:${f.w}/${f.h}` }), f.nome, el('small', { textContent: f.w + ' × ' + f.h })); b.dataset.id = f.id; b.title = f.uso; return b;
   }));
 }
 function atualizar() {
@@ -70,6 +77,7 @@ function atualizar() {
   salvarEstado(); pintar();
 }
 function mostrarRep() {
+  $('#falta').hidden = !!rep.nome && foneOk();
   $('#resumoRep').textContent = rep.nome && foneOk() ? [rep.nome, rep.fone, rep.email, rep.regiao, rep.insta && '@' + rep.insta.replace(/^@/, '')].filter(Boolean).join(' · ') : 'Ainda não preenchidos. São necessários para gerar a arte.';
 }
 function marcaveis(id, itens, chave, rotulo) {
@@ -88,14 +96,14 @@ function mostrarProduto() {
   $('#nomeBanco').textContent = 'No banco: ' + p.nomeBanco;
   $('#sug').replaceChildren(...p.chamadas.slice(0, 4).filter(t => t !== S.e.chamada).map(t => el('button', { type: 'button', textContent: t, onclick: () => { S.e.chamada = t; mostrarProduto(); salvarEstado(); pintar(); } })));
   marcaveis('#dif', p.dif, 'dif', t => t); marcaveis('#specs', p.specs, 'specs', t => t.join(': '));
-  $('#atual').replaceChildren(Banco.mini(p.fotos[0]), el('div', {}, el('b', { textContent: p.nome }), el('small', { textContent: (exemplo ? 'Produto de exemplo · ' : '') + ['Ref. ' + p.c, p.tec].filter(Boolean).join(' · ') })), el('button', { className: 'btn g', textContent: 'Trocar', onclick: () => procurar(true) }));
+  $('#atual').replaceChildren(Banco.mini(p.fotos[0]), el('div', {}, el('b', { textContent: p.nome }), el('small', { textContent: exemplo ? 'Exemplo. Busque o seu produto.' : ['Ref. ' + p.c, p.tec].filter(Boolean).join(' · ') })), el('button', { className: 'btn g', textContent: 'Trocar', ariaLabel: 'Trocar produto', hidden: exemplo, onclick: () => procurar(true) }));
   $('#fotos').replaceChildren(...(p.fotos.length > 1 ? p.fotos.map((u, i) => {
     const b = el('button', { onclick: () => { S.foto = i; mostrarProduto(); salvarEstado(); carregarFoto(); } }, Banco.mini(u, 'Foto ' + (i + 1)));
     b.setAttribute('aria-pressed', i === S.foto); return b;
   }) : []));
 }
 function procurar(sim, focar = true) {
-  $('#procura').hidden = !sim; $('#atual').hidden = sim || !produto();
+  $('#procura').hidden = !sim; $('#procura').classList.remove('curta'); $('#atual').hidden = sim || !produto(); $('#cancelar').hidden = !produto();
   if (sim) { listar(); if (focar) $('#q').focus(); }
 }
 function listar() {
@@ -111,7 +119,7 @@ function escolher(c) {
   const p = Banco.get(c); if (!p) return; exemplo = false;
   S = { ...S, c, foto: 0, e: { ...textosPadrao(p), preco: '', extra: '' } };
   mostrarProduto(); procurar(false); salvarEstado(); carregarFoto();
-  if (innerWidth < 960) $('.s-prev').scrollIntoView();
+  if (innerWidth < 960) $('.s-prod').scrollIntoView();
 }
 function montarGrupos() {
   $('#grupos').replaceChildren(...['', ...Banco.grupos()].map(g => {
@@ -221,6 +229,7 @@ function guardarHistorico(artes, p) {
 function mostrarHistorico() {
   const h = ler('historico', []);
   $('#histTxt').textContent = h.length ? 'Toque em uma arte para abrir, ajustar e gerar de novo. O histórico fica neste aparelho.' : 'As artes que você gerar aparecem aqui, prontas para reutilizar.';
+  if (!h.length) return $('#hist').replaceChildren(el('button', { className: 'btn p', textContent: 'Criar arte', onclick: () => aba('criar') }));
   $('#hist').replaceChildren(...h.map(i => el('div', {}, el('button', {
     onclick: () => {
       if (!Banco.get(i.c)) return avisar('Este produto não está mais disponível no banco.');
@@ -236,7 +245,11 @@ async function ligarQr() {
   catch { avisar('Não foi possível carregar o QR Code.'); } pintar();
 }
 EDIT.forEach(k => $('#' + k).addEventListener('input', e => { if (!S.e) return; S.e[k] = e.target.value; salvarEstado(); pintar(); }));
-$('#q').addEventListener('input', () => { limite = 30; listar(); });
+$('#q').addEventListener('focus', () => { if ($('#procura').classList.contains('curta')) procurar(true, false); });
+$('#cancelar').onclick = () => { $('#q').value = ''; procurar(false); if (exemplo) { $('#procura').hidden = false; $('#procura').classList.add('curta'); } };
+$('#tentar').onclick = () => location.reload();
+new IntersectionObserver(([v]) => $('#acoes').classList.toggle('com-mini', !v.isIntersecting), { rootMargin: '-62px 0px -140px' }).observe($('#previa'));
+$('#q').addEventListener('input', () => { if ($('#procura').classList.contains('curta')) procurar(true, false); limite = 30; listar(); });
 $('#comQr').onchange = e => { S.qr = e.target.checked; salvarEstado(); ligarQr(); };
 $('#restaurar').onclick = () => { const p = produto(); if (!p) return; S.e = { ...textosPadrao(p), preco: S.e.preco, extra: S.e.extra }; mostrarProduto(); salvarEstado(); pintar(); };
 $('#gerar').onclick = () => gerar([S.tpl]); $('#gerar3').onclick = () => gerar(TEMPLATES.map(t => t.id));
@@ -249,8 +262,9 @@ $$('nav button').forEach(b => b.onclick = () => { voltarGerar = null; aba(b.data
 function bancoMudou(estado, erro) {
   const b = $('#banco'), n = Banco.todos().length;
   b.className = estado === 'erro' ? 'erro' : estado === 'online' || estado === 'atualizado' ? 'ok' : '';
-  b.textContent = { local: 'Conferindo o banco…', online: 'Banco conectado', atualizado: 'Banco atualizado', offline: 'Sem conexão com o banco', erro: 'Banco indisponível' }[estado];
-  if (estado === 'erro') { console.error('Banco de Produtos:', erro); $('#conta').textContent = 'Não foi possível ler o Banco de Produtos. Verifique a internet e recarregue a página.'; return; }
+  b.textContent = { local: 'Conferindo…', online: 'Conectado', atualizado: 'Atualizado', offline: 'Sem conexão', erro: 'Indisponível' }[estado]; b.title = 'Banco de Produtos';
+  document.body.classList.remove('carregando'); document.body.classList.toggle('falhou', estado === 'erro'); $('#tentar').hidden = estado !== 'erro';
+  if (estado === 'erro') { console.error('Banco de Produtos:', erro); $('#conta').textContent = 'Não foi possível ler o Banco de Produtos. Verifique a internet e tente de novo.'; return; }
   if (estado === 'offline' || (estado === 'online' && n && $('#grupos').children.length)) return;   // os dados na tela já são estes
   // ?p=CODIGO abre direto no produto (link vindo do Banco de Produtos)
   const pedidoUrl = new URLSearchParams(location.search).get('p');
@@ -262,7 +276,7 @@ function bancoMudou(estado, erro) {
     const tem = (l, x) => l.some(y => JSON.stringify(y) === JSON.stringify(x));
     S.e.dif = S.e.dif.filter(x => tem(p.dif, x)); S.e.specs = S.e.specs.filter(x => tem(p.specs, x));
   }
-  montarGrupos(); listar(); mostrarProduto(); procurar(exemplo, false); $('#atual').hidden = false; atualizar(); carregarFoto();
+  montarGrupos(); listar(); mostrarProduto(); procurar(exemplo, false); $('#atual').hidden = false; $('#procura').classList.toggle('curta', exemplo); atualizar(); carregarFoto();
 }
 montarFixos(); mostrarRep(); $('#comQr').checked = S.qr; if (S.qr) ligarQr();
 { const im = new Image(); im.onload = () => { logo = im; pintar(); }; im.src = 'logo-ilumi-branco.png'; }
