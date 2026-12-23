@@ -5,7 +5,7 @@ const gravar = (k, v) => { try { localStorage.setItem('ilumi-gerador-' + k, JSON
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
 
 const IMPACTO = 'A SOLUÇÃO CERTA PARA SEU NEGÓCIO';
-const EDIT = ['chamada', 'impacto', 'desc', 'preco', 'extra', 'nome'];
+const EDIT = ['chamada', 'impacto', 'desc', 'preco', 'extra', 'nome', 'sub'];
 let rep = ler('rep', { nome: '', fone: '', email: '', regiao: '', insta: '' });
 let S = { tpl: 'destaque', fmt: '1080x1350', c: '', foto: 0, qr: false, e: null, ...ler('estado', {}) };
 let logo = null, foto = null, fotoErro = false, linha = '', exemplo = false, limite = 30;
@@ -14,6 +14,8 @@ const digitos = t => String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}
 const foneOk = () => /^\d{10,11}$/.test(digitos(rep.fone));
 const produto = () => Banco.get(S.c);
 const linkZap = p => `https://wa.me/55${digitos(rep.fone)}?text=${encodeURIComponent(`Olá! Vi o produto ${p.nome} (ref. ${p.c}) da ILUMI e quero um orçamento.`)}`;
+
+const linkCurto = p => `https://wa.me/55${digitos(rep.fone)}?text=Cotar+ref.+${encodeURIComponent(p.c)}`;   // QR Code e legenda
 
 function avisar(t) {
   const a = $('#aviso'); a.textContent = t;
@@ -26,10 +28,10 @@ const carregarJs = src => scripts[src] ||= new Promise((ok, no) => {
 });
 
 /* ---------- composição ---------- */
-const textosPadrao = p => ({ chamada: p.chamadas[0], impacto: IMPACTO, desc: p.desc, preco: '', extra: '', nome: p.nome, dif: p.dif.slice(0, 3), specs: p.specs.slice(0, 3) });
+const textosPadrao = p => ({ chamada: p.chamadas[0], impacto: IMPACTO, desc: p.desc, preco: '', extra: '', nome: p.tit, sub: p.tec, dif: p.dif.filter(t => t + '.' !== p.chamadas[0] && !/^(cor|tamanho)\s*:/i.test(t)).slice(0, 3), specs: p.specs.slice(0, 3) });
 function qrAtual(p) {
   if (!S.qr || !foneOk() || !window.qrcode) return null;
-  const q = qrcode(0, 'L'); q.addData(`https://wa.me/55${digitos(rep.fone)}?text=Cotar+ref.+${encodeURIComponent(p.c)}`); q.make(); return q;
+  const q = qrcode(0, 'L'); q.addData(linkCurto(p)); q.make(); return q;
 }
 const dadosArte = p => ({ p, e: S.e, rep, foto, fotoErro, logo, qr: qrAtual(p) });
 
@@ -82,11 +84,11 @@ function marcaveis(id, itens, chave, rotulo) {
 }
 function mostrarProduto() {
   const p = produto(); if (!p) return;
-  EDIT.forEach(k => $('#' + k).value = S.e[k]);
+  EDIT.forEach(k => $('#' + k).value = S.e[k] ?? '');
   $('#nomeBanco').textContent = 'No banco: ' + p.nomeBanco;
   $('#sug').replaceChildren(...p.chamadas.slice(0, 4).filter(t => t !== S.e.chamada).map(t => el('button', { type: 'button', textContent: t, onclick: () => { S.e.chamada = t; mostrarProduto(); salvarEstado(); pintar(); } })));
   marcaveis('#dif', p.dif, 'dif', t => t); marcaveis('#specs', p.specs, 'specs', t => t.join(': '));
-  $('#atual').replaceChildren(Banco.mini(p.fotos[0]), el('div', {}, el('b', { textContent: p.nome }), el('small', { textContent: (exemplo ? 'Produto de exemplo · ' : '') + 'Ref. ' + p.c + (p.linha ? ' · Linha ' + p.linha : '') })), el('button', { className: 'btn g', textContent: 'Trocar', onclick: () => procurar(true) }));
+  $('#atual').replaceChildren(Banco.mini(p.fotos[0]), el('div', {}, el('b', { textContent: p.nome }), el('small', { textContent: (exemplo ? 'Produto de exemplo · ' : '') + ['Ref. ' + p.c, p.tec].filter(Boolean).join(' · ') })), el('button', { className: 'btn g', textContent: 'Trocar', onclick: () => procurar(true) }));
   $('#fotos').replaceChildren(...(p.fotos.length > 1 ? p.fotos.map((u, i) => {
     const b = el('button', { onclick: () => { S.foto = i; mostrarProduto(); salvarEstado(); carregarFoto(); } }, Banco.mini(u, 'Foto ' + (i + 1)));
     b.setAttribute('aria-pressed', i === S.foto); return b;
@@ -101,7 +103,7 @@ function listar() {
   $('#conta').textContent = ach.length + (ach.length === 1 ? ' produto' : ' produtos');
   $('#res').replaceChildren(...ach.slice(0, limite).map(p => el('li', {}, el('button', { onclick: () => escolher(p.c) },
     Banco.mini(p.fotos[0]),
-    el('span', {}, el('b', { textContent: p.nome }), el('small', { textContent: [p.c, p.linha || p.familia].filter(Boolean).join(' · ') }))))));
+    el('span', {}, el('b', { textContent: p.nome }), el('small', { textContent: [p.c, p.tec].filter(Boolean).join(' · ') }))))));
   if (!ach.length) $('#res').append(el('li', { className: 'vazio', textContent: 'Nenhum produto com foto oficial encontrado. Tente o código ou outra palavra.' }));
   if (ach.length > limite) $('#res').append(el('li', {}, el('button', { className: 'link', textContent: 'Mostrar mais produtos', onclick: () => { limite += 60; listar(); } })));
 }
@@ -145,8 +147,19 @@ $('#dados').addEventListener('submit', e => {
 const blobDe = (cv, tipo) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('imagem')), tipo, .93));
 const arquivo = (p, tpl, ext) => `ILUMI_${p.c}_${tpl}_${S.fmt}`.replace(/[^\w-]+/g, '-') + '.' + ext;
 function baixar(blob, nome) { const u = URL.createObjectURL(blob), a = el('a', { href: u, download: nome }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
+/* Legenda pronta: só junta o que já está na arte com o contato do representante. */
+function legendaDe(p) {
+  const e = S.e, topo = [e.nome, p.linha && !/sobrepor/i.test(p.linha) ? 'Linha ' + p.linha : ''].filter(Boolean).join(' | ');
+  return [topo, [e.sub, 'Ref. ' + p.c].filter(Boolean).join(' · '), '', e.chamada, '', ...e.dif.map(t => '✅ ' + t), e.dif.length ? '' : null, e.preco, e.extra, e.preco || e.extra ? '' : null,
+    'Solicite seu orçamento com ' + rep.nome + ':', linkCurto(p)].filter((t, i, a) => t != null && !(t === '' && a[i - 1] === '')).join('\n');
+}
+async function copiarLegenda() {
+  const c = $('#legenda');
+  try { await navigator.clipboard.writeText(c.value); } catch { c.select(); document.execCommand('copy'); }
+  avisar('Legenda copiada.');
+}
 async function compartilhar(files, p) {
-  const legenda = `${S.e.nome} (ref. ${p.c})\nSolicite seu orçamento: ${linkZap(p)}`;
+  const legenda = $('#legenda').value;
   if (navigator.canShare?.({ files })) {
     try { await navigator.share({ files, text: legenda }); } catch (e) { if (e.name !== 'AbortError') avisar('Não foi possível compartilhar. Baixe a imagem e envie pelo WhatsApp.'); }
     return;
@@ -185,9 +198,10 @@ function mostrarProntas(artes, p) {
   $('#prontaT').textContent = artes.length > 1 ? 'Suas três artes estão prontas' : 'Arte pronta';
   const bt = (t, f, c = 'g') => el('button', { className: 'btn ' + c, textContent: t, onclick: f });
   $('#saida').replaceChildren(...artes.map((a, i) => el('div', {}, el('img', { src: urls[i], alt: `${a.t.nome}: ${S.e.nome}` }),
-    bt('Compartilhar no WhatsApp', () => compartilhar([a.file], p), 'p'),
+    bt('Compartilhar', () => compartilhar([a.file], p), 'p'),
     el('div', { className: 'par' }, bt('PNG', () => baixar(a.png, a.file.name)), bt('JPG', async () => baixar(await blobDe(a.cv, 'image/jpeg'), a.file.name.replace('.png', '.jpg'))), bt('PDF', () => baixarPdf(a, p))),
-    el('small', { textContent: 'No PDF, os botões da arte abrem o seu WhatsApp.' }))));
+    )));
+  $('#legenda').value = legendaDe(p);
   $('#todas').hidden = artes.length < 2;
   $('#todas').replaceChildren(bt('Compartilhar as 3', () => compartilhar(artes.map(a => a.file), p), 'p'), bt('Baixar as 3', async () => { for (const a of artes) { baixar(a.png, a.file.name); await new Promise(r => setTimeout(r, 400)); } }));
   const d = $('#pronta'); if (!d.open) d.showModal(); d.scrollTop = 0;
@@ -226,6 +240,7 @@ $('#q').addEventListener('input', () => { limite = 30; listar(); });
 $('#comQr').onchange = e => { S.qr = e.target.checked; salvarEstado(); ligarQr(); };
 $('#restaurar').onclick = () => { const p = produto(); if (!p) return; S.e = { ...textosPadrao(p), preco: S.e.preco, extra: S.e.extra }; mostrarProduto(); salvarEstado(); pintar(); };
 $('#gerar').onclick = () => gerar([S.tpl]); $('#gerar3').onclick = () => gerar(TEMPLATES.map(t => t.id));
+$('#copiar').onclick = copiarLegenda;
 $('#mini').onclick = () => $('.s-prev').scrollIntoView();
 $('#pronta .x').onclick = () => $('#pronta').close(); $('#pronta').onclick = e => { if (e.target === $('#pronta')) $('#pronta').close(); };
 $$('nav button').forEach(b => b.onclick = () => { voltarGerar = null; aba(b.dataset.aba); }); $$('[data-ir]').forEach(b => b.onclick = () => aba(b.dataset.ir));
@@ -237,9 +252,12 @@ function bancoMudou(estado, erro) {
   b.textContent = { local: 'Conferindo o banco…', online: 'Banco conectado', atualizado: 'Banco atualizado', offline: 'Sem conexão com o banco', erro: 'Banco indisponível' }[estado];
   if (estado === 'erro') { console.error('Banco de Produtos:', erro); $('#conta').textContent = 'Não foi possível ler o Banco de Produtos. Verifique a internet e recarregue a página.'; return; }
   if (estado === 'offline' || (estado === 'online' && n && $('#grupos').children.length)) return;   // os dados na tela já são estes
+  // ?p=CODIGO abre direto no produto (link vindo do Banco de Produtos)
+  const pedidoUrl = new URLSearchParams(location.search).get('p');
+  if (pedidoUrl && Banco.get(pedidoUrl)) { if (S.c !== pedidoUrl) S = { ...S, c: pedidoUrl, foto: 0, e: null }; history.replaceState(null, '', location.pathname); }
   const antes = S.c; let p = produto();
   if (!p) { p = Banco.buscar('conjunto tomada', 'Safira')[0] || Banco.todos()[0]; exemplo = true; S.c = p.c; S.foto = 0; S.e = null; }
-  S.e = S.e ? { ...textosPadrao(p), ...S.e } : textosPadrao(p);
+  S.e = S.e && 'sub' in S.e ? { ...textosPadrao(p), ...S.e } : textosPadrao(p);
   if (estado === 'atualizado' && antes === p.c) {   // seleções que saíram da ficha não ficam na arte
     const tem = (l, x) => l.some(y => JSON.stringify(y) === JSON.stringify(x));
     S.e.dif = S.e.dif.filter(x => tem(p.dif, x)); S.e.specs = S.e.specs.filter(x => tem(p.specs, x));

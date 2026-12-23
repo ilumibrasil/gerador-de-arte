@@ -16,32 +16,66 @@ const Banco = (() => {
     return JSON.parse(txt);
   }
 
-  /* Os nomes do banco são abreviados ("CJ INTER SIMPLES 10A C/ PLACA BR"). Aqui só se escrevem
-     as abreviações por extenso; nenhuma informação é acrescentada. */
+  /* Os nomes do banco são abreviados ("CJ INTER SIMPLES 10A 250V~ SLIM"). Aqui só se escrevem as
+     abreviações por extenso e se separa o nome em partes, para a arte ter hierarquia:
+     linha, produto, dados técnicos e embalagem. Nenhuma informação é acrescentada. */
   const EXTENSO = {
-    'CJ': 'Conjunto', 'INTER': 'Interruptor', 'C/': 'com', 'S/': 'sem', 'P/': 'para', 'MODULO': 'Módulo', 'EXTENSAO': 'Extensão',
-    'CORDAO': 'Cordão', 'FEMEA': 'Fêmea', 'SAIDA': 'Saída', 'SAIDAS': 'Saídas', 'MOVEL': 'Móvel', 'MACICO': 'Maciço', 'MACICOS': 'Maciços',
-    'ECONOMICA': 'Econômica', 'ECONOMICO': 'Econômico', 'PCS': 'peças', 'PCT': 'pacote', 'PECAS': 'Peças', 'RETANG': 'Retangular',
-    'SEPAR': 'Separadas', 'STYL': 'Stylus', 'DISJ': 'Disjuntor', 'UNIP': 'Unipolar', 'BIV': 'Bivolt', 'RELE': 'Relé', 'RELES': 'Relés', 'TRES': 'Três',
+    'CJ': 'Conjunto', 'INTER': 'Interruptor', 'MODULO': 'Módulo', 'MODULOS': 'Módulos', 'EXTENSAO': 'Extensão', 'EXT': 'Extensão',
+    'CORDAO': 'Cordão', 'FEMEA': 'Fêmea', 'SAIDA': 'Saída', 'SAIDAS': 'Saídas', 'MOVEL': 'Móvel', 'MOVEIS': 'Móveis', 'MACICO': 'Maciço', 'MACICOS': 'Maciços',
+    'ECONOMICA': 'Econômica', 'ECONOMICO': 'Econômico', 'ECON': 'Econômico', 'PCS': 'peças', 'PECAS': 'peças', 'RETANG': 'Retangular',
+    'SEPAR': 'Separadas', 'DISJ': 'Disjuntor', 'UNIP': 'Unipolar', 'BIP': 'Bipolar', 'RELE': 'Relé', 'RELES': 'Relés', 'TRES': '3',
     'LUMINARIA': 'Luminária', 'ABRACADEIRA': 'Abraçadeira', 'CONEXAO': 'Conexão', 'ILUMINACAO': 'Iluminação', 'PRESENCA': 'Presença',
-    'PROTECAO': 'Proteção', 'FIXACAO': 'Fixação', 'ELETRICA': 'Elétrica', 'ELETRICO': 'Elétrico', 'FUNCAO': 'Função', 'FUNCOES': 'Funções', 'AREA': 'Área'
+    'PROTECAO': 'Proteção', 'FIXACAO': 'Fixação', 'ELETRICA': 'Elétrica', 'ELETRICO': 'Elétrico', 'FUNCAO': 'Função', 'FUNCOES': 'Funções', 'AREA': 'Área',
+    'DISTRIBUICAO': 'Distribuição', 'FUSIVEL': 'Fusível', 'DIVISORIA': 'Divisória', 'LAMPADAS': 'Lâmpadas', 'LAMPADA': 'Lâmpada', 'ELETRONICA': 'Eletrônica',
+    'ELETRONICO': 'Eletrônico', 'AUTOMATICA': 'Automática', 'AUTOMATICO': 'Automático', 'VENTILACAO': 'Ventilação', 'AUTOFUSAO': 'Autofusão', 'FOTOCELULA': 'Fotocélula',
+    'RECEPT': 'Receptáculo', 'RECEPTACULO': 'Receptáculo', 'TELEBRAS': 'Telebrás', 'TENSAO': 'Tensão', 'INTERMEDIARIO': 'Intermediário', 'ARTICUL': 'Articulação',
+    'SOBR': 'Sobrepor', 'SOB': 'Sobrepor', 'RED': 'Redondo', 'EMB': 'Embutir', 'DF': 'Dupla Face', 'VIAS': 'Vias', 'QUADRUPLA': 'Quádrupla'
   };
+  const SIGLA = /^(USB|HDMI|CFTV|DIN|CDT|LED|LEDS|TV|PVC|PP|NA|I9|T|NEMA\/DIN)$/;
+  const COR_SIGLA = { BR: 'branca', PT: 'preta', CZ: 'cinza', VM: 'vermelha', VERM: 'vermelha', AM: 'amarela', AZ: 'azul', VD: 'verde' };
+  const LIGACOES = [[/\bQuadro Distribuição/, 'Quadro de Distribuição'], [/\bFiltro Linha/, 'Filtro de Linha'], [/\bProtetor Tomada/, 'Protetor de Tomada'],
+    [/\bCaixa (Luz|Passagem)/, 'Caixa de $1'], [/\bSaída Fio/, 'Saída de Fio'], [/\bTomada Antena TV/, 'Tomada para Antena de TV'], [/\bTomada (Telefone|Rede)/, 'Tomada de $1'],
+    [/\b(Variador|Controle) (Luz|Ventilação)/, '$1 de $2'], [/\bSensor Presença/, 'Sensor de Presença'], [/\bTeste Tensão/, 'Teste de Tensão'],
+    [/\bCanaleta Painel/, 'Canaleta para Painel'], [/\bExtensão Enrolar/, 'Extensão de Enrolar'],
+    [/\b([2-9]) Interruptor\b/g, '$1 Interruptores'], [/(\d\/\d+|\b[2-9]|\b\d{2}) Disjuntor\b/, '$1 Disjuntores'], [/\bInterruptores Paralelo\b/, 'Interruptores Paralelos']];
   const corDe = carac => { const m = /(?:^|\n)•?\s*Cor:\s*([^\n]+)/i.exec(carac || ''); return m ? m[1].trim() : ''; };
-  function nomePorExtenso(p) {
-    const cor = corDe(p.carac);
-    const t = String(p.n || '').trim().split(/\s+/).map((w, i, a) => {
-      if ((i === a.length - 1 || a[i + 1] === '-') && cor && /^(BR|PT|CZ)$/.test(w)) return 'cor ' + cor.toLowerCase();   // cor como está na ficha
-      if (/^C\/\d+$/.test(w)) return 'com ' + w.slice(2);
+  const medida = w => w.replace(/(\d)[Xx](?=\d)/g, '$1x').replace(/(\d)(V~|V|W|A|mm|cm|m)(?=$|\/)/g, '$1 $2').replace(/HZ$/, ' Hz');
+
+  function nomear(p) {
+    let s = ' ' + String(p.n || '').trim().replace(/^\d{5,}\s+/, '').replace(/PLUG\.T/, 'PLUGUE T').replace(/~(?=[A-Z])/g, '~ ').replace(/250VCA/, '250V~')
+      .replace(/ S\/ EMB DF/, ' DF').replace(/ CH (?=\d VIAS)/, ' ').replace(/\s*-\s*(PCT|CX|POTE|SACO)\b/g, ' - $1').replace(/\s+/g, ' ') + ' ';
+    let emb = '';
+    s = s.replace(/ (?:- )?(PCT|CX|POTE|SACO) (?:C\/ ?)?(\d+)(?: (?:PCS?|PECAS))?(?= )/, (_, t, n) => { emb = { PCT: 'Pacote', CX: 'Caixa', POTE: 'Pote', SACO: 'Saco' }[t] + ' com ' + n + ' peças'; return ''; })
+      .replace(/ C\/ ?(\d+) (?:PCS|PECAS)(?= )/, (_, n) => { emb = 'Embalagem com ' + n + ' peças'; return ''; }).replace(/ (\d+) (?:PCS|PECAS)(?= )/, (_, n) => { emb = 'Embalagem com ' + n + ' peças'; return ''; }).replace(/ (IMPORTADO|IMPORT|EC)(?= )/g, '');
+    // a linha vai para o seu próprio lugar na arte
+    const noNome = / (SLIM|VIVAZ|STYLUS|SAFIRA|I9)(?= )/.exec(s);
+    const lin = p.linha ? (/^sobrepor$/i.test(p.linha) ? '' : p.linha) : noNome ? noNome[1].charAt(0) + noNome[1].slice(1).toLowerCase() : '';
+    if (lin) s = s.replace(new RegExp(' (ILUMI )?' + lin.split(' ')[0] + '(?= )', 'i'), '').replace(/ STYL(?= )/, '');
+    const ficha = corDe(p.carac); let cor = '', temCor = /\b(PRET[AO]|BRANC[AO]|CINZA|AMAREL[AO]|VERMELH[AO]|AZUL)\b/.test(s);
+    const amp = new Set(s.match(/(?<= )\d+A(?= )/g)), tec = [], resto = [];
+    for (const w of s.trim().split(' ')) {
+      if (COR_SIGLA[w]) { cor = ficha || COR_SIGLA[w]; continue; }
+      const tecnico = /^2P(\+T)?$/.test(w) || (/^\d+A$/.test(w) && amp.size < 2) || /^[\d/.,]+(V~?|W)(\/\d+W)?$/.test(w) || /^[\d,.]+([Xx]\d+)+(mm)?$/.test(w) || /^[\d,]+(m|mm)$/.test(w)
+        || /^\d+["º°]$/.test(w) || /^(BIVOLT|BIV)$/.test(w) || /HZ$/.test(w) || /^\d+W\/\d+W$/.test(w);
+      if (tecnico) { const v = /^BIV/.test(w) ? 'Bivolt' : medida(w); if (!tec.includes(v)) tec.push(v); } else resto.push(w);
+    }
+    if (!cor && ficha && !temCor) cor = ficha;
+    let nome = resto.map(w => {
+      if (w === 'C/') return 'com'; if (w === 'S/') return 'sem'; if (w === 'P/') return 'para';
       if (EXTENSO[w]) return EXTENSO[w];
-      if (/\d/.test(w) || w.length <= 2 || /^(USB|HDMI|CFTV|DIN|CDT|LED|LEDS|RJ|TV|PVC|ILUMI|NEMA\/DIN)$/.test(w)) return w;
+      if (/^\d+A$/.test(w)) return medida(w);
+      if (/\d/.test(w) || SIGLA.test(w)) return w;
       return w.charAt(0) + w.slice(1).toLowerCase();
-    }).join(' ').replace(/\s+-\s+/g, ', ').replace(/ (De|Em|Para|Com|Sem|E|Ou|Da|Do) /g, m => m.toLowerCase());
-    return t.charAt(0).toUpperCase() + t.slice(1);
+    }).join(' ').replace(/\s+-(\s+|$)/g, ' ').replace(/ (De|Em|Para|Com|Sem|E|Ou|Da|Do)(?= )/g, m => m.toLowerCase()).trim();
+    LIGACOES.forEach(([de, para]) => { nome = nome.replace(de, para); });
+    if (/^Fêmea/.test(nome) && /^plugue f[eê]mea/i.test(p.desc || '')) nome = 'Plugue ' + nome;   // como está na ficha
+    if (cor) tec.push('Cor ' + cor.toLowerCase()); if (emb) tec.push(emb);
+    return { tit: nome.charAt(0).toUpperCase() + nome.slice(1), tec: tec.join(' · '), linha: lin };
   }
 
   const frases = t => String(t || '').replace(/\s+/g, ' ').match(/[^.!?]+(?:\.(?=\d)[^.!?]*)*[.!?]?/g)?.map(s => s.trim()).filter(s => s.length > 8) || [];
   const LOGISTICA = /^(dimens|peso l|c[oó]digo de b|embalagem|linha\s*:|produto importado|a ser utilizada|n[uú]mero de fun|n[ºo°] de fun)/i;
-  const TECNICO_FRACO = /^(sem |concep|instala[cç][aã]o tipo|com dist[aâ]ncia|de embutir|fixa de|ipx0)/i;
+  const TECNICO_FRACO = /^(grau de prote[cç][aã]o ip2|ip20|sem |concep|instala[cç][aã]o tipo|com dist[aâ]ncia|de embutir|fixa de|ipx0)/i;
   const FORTE = /(monobloco|facilit|prote[cç]|ip\d\d|uv|contato terra|bivolt|maci[cç]o|divis[oó]ria|dupla face|porcelana|lat[aã]o|incluso|flamab|rohs|desmont|separad|r[aá]pida)/i;
 
   function certificado(c) {
@@ -57,14 +91,14 @@ const Banco = (() => {
     // frases sobre certificação só saem do registro de certificados, que tem validade
     const fDesc = frases(p.desc).filter(f => !/certific|T[ÜU]V|validade/i.test(f));
     const fAplic = frases(p.aplic);
-    const peso = t => (FORTE.test(t) ? 0 : TECNICO_FRACO.test(t) ? 3 : /:/.test(t) ? 2 : 1);
+    const peso = t => (TECNICO_FRACO.test(t) ? 3 : FORTE.test(t) ? 0 : /^(cor|tamanho)\s*:/i.test(t) ? 4 : /:/.test(t) ? 2 : 1);
     // ordem: pontos fortes, certificação, uso indicado e, por fim, dados técnicos
     const itens = linhas.filter(l => !LOGISTICA.test(l)).map((t, i) => ({ t, w: peso(t) * 100 + i }));
-    if (num) itens.push({ t: `Produto certificado INMETRO (${num})`, w: .5 });
+    if (num) itens.push({ t: `Certificação: INMETRO ${num}`, w: .5 });
     if (fAplic[0]) itens.push({ t: 'Indicado para: ' + fAplic[0].replace(/\.$/, ''), w: 99 });
     const dif = itens.sort((a, b) => a.w - b.w).map(x => x.t);
     fDesc.slice(1).filter(f => f.length <= 90).forEach(f => dif.push(f.replace(/\.$/, '')));
-    if (dif.length < 3 && fDesc[0]) dif.push(fDesc[0].replace(/\.$/, ''));
+    if (dif.length < 2 && fDesc[0]) dif.push(fDesc[0].replace(/\.$/, ''));
 
     // especificações curtas, para os quadros de destaque
     const specs = [];
@@ -76,14 +110,16 @@ const Banco = (() => {
     const cx = (r, n) => { const m = r.exec(log); if (m) specs.push([n, m[1]]); };
     cx(/inner com (\d+ \S+)/i, 'Caixa inner'); cx(/master com (\d+ \S+)/i, 'Caixa master');
 
-    // chamadas: frases do próprio banco, as de benefício primeiro
-    const chamadas = [...fAplic.filter(f => /^ideal/i.test(f)), ...fDesc.slice(1), ...fAplic.filter(f => !/^ideal/i.test(f) && /para/i.test(f)), ...fDesc.slice(0, 1)].filter(f => f.length <= 130);
-    const nome = nomePorExtenso(p);
+    // chamadas: frases do próprio banco; vêm antes as que falam de benefício
+    const n = nomear(p), nome = n.tit + (n.linha ? ' ' + n.linha : ''), raiz = norm(n.tit).split(' ')[0];
+    const venda = f => (/^ideal/i.test(f) ? 3 : 0) + (/resist|segur|pr[aá]tic|r[aá]pid|agiliz|facilit|organiz|proteg|acabamento|multiplica|garant|sem (precisar|quebrar)|compact/i.test(f) ? 2 : 0)
+      - (/^(as? tomadas?|usado|mecanismo|base para)/i.test(f) ? 1 : /^segue o/i.test(f) ? 3 : 0) - (/^vendido|pe[cç]a do item/i.test(f) ? 6 : 0) - (norm(f).startsWith(raiz) ? 3 : 0) - (f.length > 105 ? 1 : 0);   // repetir o nome não vende
+    const chamadas = [...fDesc.slice(1), ...fAplic.filter(f => /^(ideal|para)\b/i.test(f)), ...fDesc.slice(0, 1)].map(f => f.replace(/^Função:\s*(.)/, (_, l) => l.toUpperCase())).filter(f => f.length <= 130).map((f, i) => ({ f, v: venda(f) * 10 - i })).sort((x, y) => y.v - x.v).map(x => x.f);
     return {
-      c: p.c, nomeBanco: p.n, nome, linha: p.linha || '', familia: p.familia || '', categoria: p.categoria || '',
+      c: p.c, nomeBanco: p.n, nome, tit: n.tit, tec: n.tec, selo: n.linha ? 'Linha ' + n.linha : p.familia || '', linha: p.linha || '', familia: p.familia || '', categoria: p.categoria || '',
       desc: fDesc.join(' ') || p.desc || '', chamadas: chamadas.length ? chamadas : [nome], dif: [...new Set(dif)], specs,
       fotos: [foto, ...mais].filter(Boolean).filter((u, i, a) => a.findIndex(x => driveId(x) === driveId(u)) === i),
-      _c: norm(p.c), _n: norm(p.n + ' ' + nome), _b: norm([p.c, p.n, nome, p.linha, p.familia, p.categoria].join(' '))
+      _c: norm(p.c), _n: norm(p.n + ' ' + nome + ' ' + n.tec), _b: norm([p.c, p.n, nome, n.tec, p.linha, p.familia, p.categoria].join(' '))
     };
   }
 
@@ -158,15 +194,15 @@ const Banco = (() => {
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
         const d = x.getImageData(0, 0, w, h).data;
-        let x0 = w, y0 = h, x1 = 0, y1 = 0, lum = 0, n = 0;
+        let x0 = w, y0 = h, x1 = 0, y1 = 0, lum = 0, n = 0, pretos = 0;
         for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) {
           const o = (y * w + i) * 4; if (d[o + 3] < 24) continue;
           if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y;
-          lum += .3 * d[o] + .59 * d[o + 1] + .11 * d[o + 2]; n++;
+          const l = .3 * d[o] + .59 * d[o + 1] + .11 * d[o + 2]; lum += l; n++; if (l < 55) pretos++;
         }
         const cantos = [3, (w - 1) * 4 + 3, (h - 1) * w * 4 + 3, (h * w - 1) * 4 + 3];
         const opaca = cantos.every(o => d[o] > 250);
-        return { im, sx: x0 / k, sy: y0 / k, sw: (x1 - x0 + 1) / k, sh: (y1 - y0 + 1) / k, escura: !opaca && lum / n < 95, opaca };
+        return { im, sx: x0 / k, sy: y0 / k, sw: (x1 - x0 + 1) / k, sh: (y1 - y0 + 1) / k, escura: opaca || lum / n < 95, mista: !opaca && lum / n >= 95 && pretos / n > .13, opaca };
       })();
       pr.catch(() => fotos.delete(url));
       fotos.set(url, pr);

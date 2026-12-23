@@ -43,7 +43,9 @@ class Arte {
   linhas(t, larg) {
     if (String(t).includes('\n')) return String(t).split('\n').flatMap(s => this.linhas(s, larg));
     const out = []; let l = '';
-    for (const w of String(t).split(/\s+/).filter(Boolean)) {
+    // número e unidade (ou a palavra que ele conta) nunca se separam
+    const s = String(t).replace(/(^|[\s(])(\d[\d,./+x]*) (?=[A-Za-zÀ-ú°])/g, '$1$2\u00a0').replace(/\b(NBR|TÜV|INMETRO) (?=\S)/g, '$1\u00a0').replace(/ (?=\S{1,2}$)/, '\u00a0').replace(/ (·) /g, '\u00a0$1 ');
+    for (const w of s.split(/[ \t]+/).filter(Boolean)) {
       const n = l ? l + ' ' + w : w;
       if (l && this.x.measureText(n).width > larg) { out.push(l); l = w; } else l = n;
     }
@@ -101,30 +103,74 @@ class Arte {
     for (let i = 36.5; i < this.H; i += 36) { c.moveTo(0, i); c.lineTo(this.W, i); }
     c.stroke();
   }
-  /* Contorno da tomada padrão brasileiro, usado como moldura do produto. */
-  hexagono(cx, cy, w, h, cor) {
-    const c = this.x, b = w * .2, r = Math.min(w, h) * .09, p = [[-w / 2 + b, -h / 2], [w / 2 - b, -h / 2], [w / 2, 0], [w / 2 - b, h / 2], [-w / 2 + b, h / 2], [-w / 2, 0]];
-    c.beginPath(); c.moveTo(cx, cy - h / 2);
-    for (let i = 1; i <= 6; i++) { const a = p[i % 6], q = p[(i + 1) % 6]; c.arcTo(cx + a[0], cy + a[1], cx + q[0], cy + q[1], r); }
-    c.closePath(); c.fillStyle = cor; c.fill();
-  }
   /* Logotipo oficial, sempre na proporção original. */
   logo(x, y, w, alinh = 'left') {
     const im = this.d.logo; if (!im) return 0; const h = w * im.naturalHeight / im.naturalWidth;
     this.x.drawImage(im, alinh === 'center' ? x - w / 2 : alinh === 'right' ? x - w : x, y, w, h); return h;
   }
-  produto(x, y, w, h) {
-    const f = this.d.foto, c = this.x;
+  /* Foto oficial apoiada em uma linha de base comum, com sombra de contato: todos os produtos
+     ficam alinhados do mesmo jeito, qualquer que seja a proporção da foto. */
+  produto(x, y, w, h, { max = 1.5 } = {}) {
+    const f = this.d.foto, c = this.x, cx = x + w / 2;
     if (!f) {
       this.fonte(600, 26); c.fillStyle = 'rgba(255,255,255,.7)'; c.textAlign = 'center';
-      c.fillText(this.d.fotoErro ? 'Foto indisponível' : 'Carregando foto oficial…', x + w / 2, y + h / 2); c.textAlign = 'left'; return;
+      c.fillText(this.d.fotoErro ? 'Foto indisponível' : 'Carregando foto oficial…', cx, y + h * .6); c.textAlign = 'left'; return;
     }
-    let iw = w, ih = h;
-    if (f.opaca) { const l = Math.min(w, h); this.ret(x + (w - l) / 2, y + (h - l) / 2, l, l, 36, '#fff'); iw = ih = l * .86; }
-    const k = Math.min(iw / f.sw, ih / f.sh, 1.5), dw = f.sw * k, dh = f.sh * k, dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+    const k = Math.min(w / f.sw, h / f.sh, max), dw = f.sw * k, dh = f.sh * k, e = this.esc();
+    const piso = y + h - Math.max(0, h - dh) * .42;   // peças baixas sobem para perto do centro
+    if (!f.opaca) {
+      c.save(); c.translate(cx, piso - 2); c.scale(1, .09);
+      const r = dw * .56, g = c.createRadialGradient(0, 0, r * .15, 0, 0, r); g.addColorStop(0, `rgba(0,14,6,${f.escura ? .3 : .55})`); g.addColorStop(1, 'rgba(0,14,6,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.restore();
+    }
     c.save();
-    if (!f.opaca) { c.shadowColor = 'rgba(0,20,8,.5)'; c.shadowBlur = 46 * this.esc(); c.shadowOffsetY = 26 * this.esc(); }
-    c.imageSmoothingQuality = 'high'; c.drawImage(f.im, f.sx, f.sy, f.sw, f.sh, dx, dy, dw, dh); c.restore();
+    if (!f.opaca) { c.shadowColor = 'rgba(0,14,6,.38)'; c.shadowBlur = 34 * e; c.shadowOffsetY = 14 * e; }
+    if (f.opaca) { c.beginPath(); c.roundRect(cx - dw / 2, piso - dh, dw, dh, 28); c.clip(); }
+    c.imageSmoothingQuality = 'high'; c.drawImage(f.im, f.sx, f.sy, f.sw, f.sh, cx - dw / 2, piso - dh, dw, dh); c.restore();
+  }
+  /* Placa de cantos chanfrados, a forma base das artes. c = corte de cada canto [se, sd, id, ie]. */
+  placa(x, y, w, h, cor, c = [0, 60, 0, 60], r = 22) {
+    const k = this.x, [a, b, d, e] = c, ps = [[x + a, y], [x + w - b, y], [x + w, y + b], [x + w, y + h - d], [x + w - d, y + h], [x + e, y + h], [x, y + h - e], [x, y + a]]
+      .filter((p, i, l) => i === 0 || p[0] !== l[i - 1][0] || p[1] !== l[i - 1][1]);
+    if (!a) ps.pop(); const n = ps.length, m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    k.beginPath(); k.moveTo(...m(ps[n - 1], ps[0]));
+    ps.forEach((p, i) => { const q = ps[(i + 1) % n], o = ps[(i + n - 1) % n]; k.arcTo(...p, ...m(p, q), Math.min(r, Math.hypot(p[0] - q[0], p[1] - q[1]) / 2.2, Math.hypot(p[0] - o[0], p[1] - o[1]) / 2.2)); });
+    k.closePath(); k.fillStyle = cor; k.fill();
+  }
+  /* Produto escuro (ou preto e branco) pede palco lima; os claros ficam no verde ILUMI. */
+  get escuro() { const f = this.d.foto; return !!(f && (f.escura || f.mista)); }
+  grad(y, h, a, b) { const g = this.x.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+  /* A própria foto oficial, desfocada, nas bordas: dá profundidade. O desfoque é feito por redução,
+     porque o filtro do canvas não existe no Safari do iPhone. */
+  borrao(cx, cy, tam, ang) {
+    const f = this.d.foto, c = this.x; if (!f || f.opaca) return;
+    if (!f.borrao) {
+      const tela = n => { const k = document.createElement('canvas'); k.width = k.height = n; const z = k.getContext('2d'); z.imageSmoothingQuality = 'high'; return [k, z]; };
+      const m = 250 / Math.max(f.sw, f.sh); let [k, z] = tela(320); z.drawImage(f.im, f.sx, f.sy, f.sw, f.sh, 160 - f.sw * m / 2, 160 - f.sh * m / 2, f.sw * m, f.sh * m);
+      for (const n of [160, 80, 40, 80, 160, 320]) { const [k2, z2] = tela(n); z2.drawImage(k, 0, 0, n, n); k = k2; } f.borrao = k;
+    }
+    c.save(); c.translate(cx, cy); c.rotate(ang); c.drawImage(f.borrao, -tam * .64, -tam * .64, tam * 1.28, tam * 1.28); c.restore();
+  }
+  /* Dado principal do produto, lido dos dados técnicos, para o selo. */
+  dado() {
+    const ps = String(this.d.e.sub || '').split(' · ').map(s => s.trim()).filter(Boolean), so = v => v.replace(/,0$/, '');
+    for (const [re, f] of [[/^([\d,]+) mm$/, m => [so(m[1]), 'MM']], [/^([\d,]+) m$/, m => [so(m[1]), so(m[1]) === '1' ? 'METRO' : 'METROS']], [/^([\d,]+) A$/, m => [m[1], 'AMPERES']],
+      [/^(\d+[º°"])$/, m => [m[1], '']], [/^Bivolt$/i, () => ['BIVOLT', '']], [/^(\d+) W$/, m => [m[1], 'WATTS']], [/^(\d+x\d+)$/, m => [m[1], '']]])
+      for (const s of ps) { const m = re.exec(s); if (m) return { v: f(m), resto: ps.filter(x => x !== s), ps }; }
+    return { v: null, resto: ps, ps };
+  }
+  selo([v, u], cx, cy, r, fundo = COR.branco, cor = COR.escuro) {
+    const c = this.x, n = 18; c.save(); c.shadowColor = 'rgba(0,14,6,.28)'; c.shadowBlur = 22 * this.esc(); c.shadowOffsetY = 8 * this.esc();
+    c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, k = i % 2 ? r * .88 : r; c.lineTo(cx + Math.cos(a) * k, cy + Math.sin(a) * k); }
+    c.closePath(); c.lineJoin = 'round'; c.fillStyle = fundo; c.fill(); c.restore();
+    const b = this.caber(v, { larg: r * 1.42, max: r * .82, min: 18, peso: 900, nl: 1, entre: 1 }), s = u && this.caber(u, { larg: r * 1.3, max: r * .27, min: 14, peso: 800, nl: 1, entre: 1 });
+    const hv = b.px * .72, ht = hv + (s ? s.px * .72 + r * .14 : 0), y = this.texto(b, cx, cy - ht / 2, cor, 'center'); if (s) this.texto(s, cx, y + r * .14, cor, 'center');
+  }
+  /* Lista com pontos ligados por um fio. Devolve a base. */
+  pontos(its, x, y, larg, px, cor, bola) {
+    const c = this.x, bs = its.map(t => this.caber(t, { larg: larg - 34, max: px, min: 19, peso: 700, nl: 2, entre: 1.15 })), ys = []; let yy = y;
+    for (const b of bs) { ys.push(yy + b.px * .575); yy = this.bloco(b, x + 34, yy, cor) + px * .55; }
+    c.fillStyle = bola; if (ys.length > 1) c.fillRect(x + 7, ys[0], 2, ys.at(-1) - ys[0]); ys.forEach(v => { c.beginPath(); c.arc(x + 8, v, 8, 0, 7); c.fill(); }); return yy - px * .55;
   }
   esc() { return this.x.getTransform().a; } // a sombra do canvas não acompanha a escala da prévia
   pilula(t, x, y, { px = 24, fundo = COR.escuro, cor = COR.lima, peso = 800, alinh = 'left', h = px * 2.1, larg = 1e9 } = {}) {
@@ -137,37 +183,70 @@ class Arte {
     const b = this.caber(t, { larg: w - 64, alt: h - 16, max: px, min: 20, peso: 800, nl: 2, entre: 1.12 });
     this.bloco(b, x + w / 2, y + (h - b.h) / 2, cor, 'center'); this.d.zonas.push({ x, y, w, h });
   }
-  extra(x, y, w) { // condição comercial: só existe se o representante escrever
-    const e = this.d.e, t = [e.preco, e.extra].filter(Boolean).join('  ·  '); if (!t) return 0;
-    const b = this.caber(t, { larg: w - 56, max: 34, min: 22, peso: 700, nl: 2 });
-    this.x.beginPath(); this.x.roundRect(x, y, w, b.h + 32, 20); this.x.strokeStyle = COR.lima; this.x.lineWidth = 3; this.x.stroke();
-    this.bloco(b, x + w / 2, y + 16, COR.branco, 'center'); return b.h + 32;
+  /* Preço ou condição: só existe se o representante escrever. Desenha acima de "fim" e devolve o novo limite. */
+  preco(x, fim, w, vao, { fundo = COR.lima, cor = COR.escuro } = {}) {
+    const { preco, extra } = this.d.e; if (!preco && !extra) return fim;
+    const h = this.id === '1080x1080' ? 100 : 116, y = fim - h, m = 36; this.placa(x, y, w, h, fundo, [0, 30, 0, 30], 18);
+    if (preco && extra) {
+      const wp = (w - 2 * m) * .6, p = this.caber(preco, { larg: wp - 24, max: 52, min: 24, peso: 900, nl: 1 }), e = this.caber(extra, { larg: w - 2 * m - wp - 28, alt: h - 20, max: 26, min: 18, peso: 700, nl: 3, entre: 1.2 });
+      this.bloco(p, x + m, y + (h - p.h) / 2, cor); this.x.globalAlpha = .35; this.x.fillStyle = cor; this.x.fillRect(x + m + wp, y + 24, 2, h - 48); this.x.globalAlpha = 1; this.bloco(e, x + m + wp + 28, y + (h - e.h) / 2, cor);
+    } else { const b = this.caber(preco || extra, { larg: w - 2 * m, alt: h - 16, max: preco ? 56 : 34, min: 20, peso: preco ? 900 : 700, nl: 2, entre: 1.1 }); this.bloco(b, x + w / 2, y + (h - b.h) / 2, cor, 'center'); }
+    return y - vao;
   }
-  /* Rodapé com o contato. Ocupa a largura toda; o conteúdo respeita a área segura. Devolve o topo. */
+  /* Cabeçalho igual em todos os modelos: logotipo à esquerda, referência à direita. Devolve a base. */
+  topoArte(q, ref = {}) {
+    const lh = this.logo(M, this.topo, q ? 190 : 220), px = q ? 22 : 24;
+    this.pilula('Ref. ' + this.d.p.c, this.W - M, this.topo + (lh - px * 2) / 2, { alinh: 'right', px, h: px * 2, ...ref }); return this.topo + lh;
+  }
+  /* Bloco de texto com altura óptica: y é o topo das letras, devolve a base delas (sem a entrelinha). */
+  texto(b, x, y, cor, alinh) { const s = b.px * (b.entre - .72) / 2; this.bloco(b, x, y - s, cor, alinh); return y + b.h - 2 * s; }
+  /* Título: duas linhas sempre que couber em corpo grande; três só para nomes longos. */
+  titulo(op) {
+    const t = caixaAlta(this.d.e.nome), b = this.caber(t, { ...op, min: Math.round(op.max * .64), nl: 2, eq: true, peso: 900, entre: 1.03 });
+    return b.ls.length <= 2 && !b.ls.at(-1).endsWith('…') && b.ls.every(l => (this.fonte(900, b.px), this.x.measureText(l).width <= op.larg)) ? b : this.caber(t, { ...op, nl: 3, eq: true, peso: 900, entre: 1.03 });
+  }
+  /* Título em duas cores: a primeira linha e o restante. Devolve a base. */
+  duas(b, x, y, c1, c2) { const n = b.ls.length, p = { ...b, ls: [b.ls[0]], h: b.px * b.entre }; if (n < 2) return this.texto(p, x, y, c2);
+    this.texto(p, x, y, c1); return this.texto({ ...b, ls: b.ls.slice(1), h: b.px * b.entre * (n - 1) }, x, y + b.px * b.entre, c2); }
+  linha(t, x, y, cor, px = 26) {
+    const c = this.x; c.save(); if ('letterSpacing' in c) c.letterSpacing = '2px';
+    const b = this.caber(String(t).toUpperCase(), { larg: this.W - 2 * M, max: px, min: 18, peso: 800, nl: 1 }); const f = this.texto(b, x, y, cor); c.restore(); return f;
+  }
+  /* Borda de papel rasgado: preenche de y até o fim da arte. */
+  rasgo(y, cor, s) {
+    const c = this.x; c.beginPath(); c.moveTo(0, this.H); let n = s;
+    for (let i = 0; i <= this.W; i += 12) { n = (n * 16807) % 2147483647; c.lineTo(i, y + Math.sin(i / 97 + s) * 5 + Math.sin(i / 31 + s * 2) * 2.500 + (n / 2147483647 - .5) * 6); }
+    c.lineTo(this.W, this.H); c.fillStyle = cor; c.fill();
+  }
+  /* Rodapé com borda de papel rasgado e o contato. Ocupa a largura toda; o conteúdo respeita a área segura. Devolve o topo. */
+  get hRodape() { return this.d.qr ? 262 : 196; }
   contato(fundo = COR.escuro) {
-    const r = this.d.rep, c = this.x, q = this.d.qr, h = 214, y = this.H - this.base - h;
-    c.fillStyle = fundo; c.fillRect(0, y, this.W, this.H - y);
-    c.fillStyle = COR.lima; c.fillRect(0, y, this.W, 4);
-    const lq = q ? 185 : 0, larg = this.W - 2 * M - (q ? lq + 28 : 0), m = larg * .5 - 16;
-    const fraco = !r.nome || !r.fone; c.globalAlpha = fraco ? .55 : 1;
-    this.bloco(this.caber('Fale com seu representante ILUMI', { larg, max: 27, peso: 600, nl: 1 }), M, y + 28, COR.lima);
-    this.bloco(this.caber(r.nome || 'Seu nome aqui', { larg: m, alt: 84, max: 36, min: 24, peso: 800, nl: 2, entre: 1.12 }), M, y + 66, COR.branco);
-    const xf = M + larg * .5;
-    this.ret(xf, y + 66, larg * .5, 66, 33, COR.verde);
-    this.icone('fone', xf + 20, y + 81, 36, COR.branco);
-    const bf = this.caber(r.fone || '(00) 00000-0000', { larg: larg * .5 - 88, max: 36, min: 20, peso: 800, nl: 1 });
-    this.bloco(bf, xf + 68, y + 66 + (66 - bf.h) / 2, COR.branco);
-    this.d.zonas.push({ x: xf, y: y + 66, w: larg * .5, h: 66 });
-    const pt = [r.insta && '@' + r.insta.replace(/^@/, ''), r.regiao].filter(Boolean).join('   |   ');
-    const info = [r.email, pt].filter(Boolean).join(q ? '\n' : '   |   ');   // com QR Code sobra menos largura: duas linhas
-    if (info) this.bloco(this.caber(info, { larg, max: q ? 23 : 27, min: 18, peso: 500, nl: q ? 2 : 1 }), M, y + (q ? 147 : 156), COR.branco);
+    const r = this.d.rep, c = this.x, q = this.d.qr, h = this.hRodape, y = this.H - this.base - h, fim = this.W - M;
+    this.rasgo(y - 9, 'rgba(150,235,120,.38)', 7); this.rasgo(y, fundo, 7);
+    c.globalAlpha = !r.nome || !r.fone ? .6 : 1;
+    const bf = this.caber(r.fone || '(00) 00000-0000', { larg: 380, max: 38, min: 24, peso: 900, nl: 1 }), bc = this.caber('SOLICITE SEU ORÇAMENTO', { larg: 330, max: 20, min: 16, peso: 800, nl: 1 }); this.fonte(900, bf.px);
+    const hp = q ? 92 : 108, ic = hp * .5, wt = this.x.measureText(bf.ls[0]).width; this.fonte(800, bc.px); const wp = Math.max(wt, this.x.measureText(bc.ls[0]).width) + ic + 74, lq = q ? 196 : 0;
+    const pil = (x, yy) => {   // botão de orçamento com o WhatsApp dentro
+      this.ret(x, yy, wp, hp, 30, COR.lima); this.icone('fone', x + 28, yy + (hp - ic) / 2, ic, COR.escuro, 1.900);
+      const tx = x + 28 + ic + 18, y0 = yy + (hp - bc.h - bf.h) / 2 + 1; this.bloco(bf, tx, this.bloco(bc, tx, y0, COR.escuro), COR.escuro); this.d.zonas.push({ x, y: yy, w: wp, h: hp });
+    };
+    const larg = q ? fim - lq - 36 - M : fim - wp - 32 - M;
+    const info = [r.email, r.insta && '@' + r.insta.replace(/^@/, ''), r.regiao].filter(Boolean);
+    const l1 = this.caber('Fale com seu representante ILUMI', { larg, max: 25, min: 18, peso: 600, nl: 1 });
+    const l2 = this.caber(r.nome || 'Seu nome aqui', { larg, max: 42, min: 28, peso: 800, nl: q ? 1 : 2, entre: 1.1 });
+    let l3 = info.length && this.caber(info.join('  |  '), { larg, max: 24, min: 20, peso: 500, nl: 1 });
+    if (l3 && l3.ls[0].endsWith('…')) l3 = this.caber(info.length > 2 ? info[0] + '\n' + info.slice(1).join('  |  ') : info.join('\n'), { larg, max: 23, min: 16, peso: 500, nl: 2, entre: 1.25 });
+    const v = 14, ht = l1.h + l2.h + (l3 ? l3.h : 0) + 8 + (q ? hp + v : 0); let yy = y + 6 + (h - ht) / 2;
+    yy = this.bloco(l1, M, yy, COR.lima) + 2; yy = this.bloco(l2, M, yy, COR.branco) + 4;
+    if (q) { pil(M, yy + 2); yy += hp + v; } else pil(fim - wp, y + 6 + (h - hp) / 2);
+    if (l3) this.bloco(l3, M, yy, COR.branco);
     c.globalAlpha = 1;
     if (q) {
-      const x0 = this.W - M - lq, y0 = y + 16, n = q.getModuleCount(), t = Math.floor(lq / (n + 6)), mg = Math.round((lq - n * t) / 2); this.ret(x0, y0, lq, lq, 16, '#fff'); c.fillStyle = COR.escuro;
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) c.fillRect(x0 + mg + j * t, y0 + mg + i * t, t, t);
-      this.d.zonas.push({ x: x0, y: y0, w: lq, h: lq });
+      const x0 = fim - lq, y0 = y + 6 + (h - lq) / 2, n = q.getModuleCount(), t = Math.floor(lq / (n + 6)), mg = Math.round((lq - n * t) / 2), yr = Math.round(y0); this.ret(x0, yr, lq, lq, 20, '#fff'); c.fillStyle = COR.escuro;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (q.isDark(i, j)) c.fillRect(x0 + mg + j * t, yr + mg + i * t, t, t);
+      this.d.zonas.push({ x: x0, y: yr, w: lq, h: lq });
     }
-    return y;
+    return y - 14;
   }
 }
 
@@ -175,98 +254,103 @@ const caixaAlta = t => String(t).toUpperCase().replace(/(\d)(MM²|MM|M|KG|K)(?=\
 
 const TEMPLATES = [
   {
-    id: 'destaque', nome: 'Destaque do produto', resumo: 'A foto em primeiro plano', campos: ['chamada'],
+    id: 'destaque', nome: 'Destaque', resumo: 'Produto gigante, com selo', campos: ['chamada', 'sub'],
     desenhar(a) {
-      const { W, H, topo, d } = a, q = a.id === '1080x1080';
-      a.fundo(COR.verde, '#1FC45F', W / 2, H * .52, W * .75);
-      const yc = a.contato(), lw = q ? 190 : 220, lh = a.logo(M, topo, lw);
-      a.pilula('Ref. ' + d.p.c, W - M, topo + (lh - 50) / 2, { alinh: 'right', px: 24 });
-      const tit = a.caber(caixaAlta(d.e.nome), { larg: W - 2 * M, alt: q ? 160 : H * .17, max: q ? 72 : 92, min: 34, peso: 900, nl: 3, eq: true, entre: 1.02 });
-      let y = a.bloco(tit, M, topo + lh + (q ? 30 : 46), COR.branco) + (q ? 8 : 16);
-      const ch = a.caber(d.e.chamada, { larg: W - 2 * M, max: q ? 28 : 34, min: 22, peso: 500, nl: q ? 2 : 3, eq: true, entre: 1.28 });
-      y = a.bloco(ch, M, y, COR.branco) + 20;
-      const hc = q ? 72 : 88, yb = yc - (q ? 28 : 44) - hc;
-      a.cta('SOLICITE SEU ORÇAMENTO', W / 2 - 330, yb, 660, hc, q ? 32 : 36);
-      let fim = yb - 24; const e = a.extra; const tem = d.e.preco || d.e.extra;
-      if (tem) { const ht = a.caber([d.e.preco, d.e.extra].filter(Boolean).join('  ·  '), { larg: W - 2 * M - 56, max: 34, min: 22, peso: 700, nl: 2 }).h + 32; e.call(a, M, fim - ht, W - 2 * M); fim -= ht + 20; }
-      const hp = fim - y, cy = y + hp / 2;
-      a.hexagono(W / 2, cy, W - 2 * M, Math.min(hp * .86, 640), d.foto && d.foto.escura ? '#4FC77C' : COR.verde2);
-      a.produto(M + 70, y + 4, W - 2 * M - 140, hp - 18);
-    },
-  },
-  {
-    id: 'beneficios', nome: 'Diferenciais e benefícios', resumo: 'Até três motivos para comprar', campos: ['chamada', 'dif'],
-    desenhar(a) {
-      const { W, H, topo, d } = a, q = a.id === '1080x1080'; let st = a.id === '1080x1920';
-      a.fundo(COR.escuro, '#0E5A30', W * .25, H * .5, W * .9);
-      const yc = a.contato(COR.verde2), lh = a.logo(W - M, topo, q ? 180 : 210, 'right');
-      a.pilula('Ref. ' + d.p.c, M, topo + (lh - 50) / 2, { fundo: COR.verde, cor: COR.branco });
-      const tit = a.caber(caixaAlta(d.e.nome), { larg: W - 2 * M, alt: q ? 130 : 200, max: q ? 60 : 74, min: 32, peso: 900, nl: 3, eq: true, entre: 1.04 });
-      let y = a.bloco(tit, M, topo + lh + (q ? 26 : 42), COR.branco) + (q ? 10 : 18);
-      if (d.e.chamada) y = a.bloco(a.caber(d.e.chamada, { larg: W - 2 * M, max: q ? 25 : 30, min: 22, peso: 500, nl: 2, eq: true, entre: 1.28 }), M, y, '#D5E9DC');
-      y += q ? 22 : 34;
-      const hc = q ? 78 : 100, yb = yc - (q ? 24 : 40) - hc;
-      a.cta('CONHEÇA ESSA SOLUÇÃO.\nSOLICITE SEU ORÇAMENTO', M, yb, W - 2 * M, hc, q ? 28 : 32);
-      let fim = yb - (q ? 22 : 34);
-      if (d.e.preco || d.e.extra) { const t = [d.e.preco, d.e.extra].filter(Boolean).join('  ·  '), ht = a.caber(t, { larg: W - 2 * M - 56, max: 34, min: 22, peso: 700, nl: 2 }).h + 32; a.extra(M, fim - ht, W - 2 * M); fim -= ht + 20; }
-      const its = d.e.dif.slice(0, 3), n = its.length, hh = fim - y; st = st && hh > 760;
-      // havendo altura (Stories), foto em cima e benefícios embaixo; senão, lado a lado
-      const pw = !n ? W - 2 * M : st ? W - 2 * M : 400, ph = st && n ? hh * .5 : hh;
-      a.ret(M, y, pw, ph, 40, COR.verde);
-      a.hexagono(M + pw / 2, y + ph / 2, pw * .88, Math.min(ph * .6, pw * .7), d.foto && d.foto.escura ? '#4FC77C' : COR.verde2);
-      a.produto(M + 36, y + 32, pw - 72, ph - 72);
-      if (!n) return;
-      const bx = st ? M : M + pw + 36, bw = W - M - bx, by = st ? y + ph + 28 : y, gap = q ? 14 : 20, bh = ((st ? hh - ph - 28 : hh) - gap * (n - 1)) / n;
-      its.forEach((t, i) => {
-        const yy = by + i * (bh + gap), ic = Math.min(st ? 110 : 76, bh - 28);
-        a.ret(bx, yy, bw, bh, 28, COR.escuro2);
-        a.ret(bx + 22, yy + (bh - ic) / 2, ic, ic, 22, COR.lima);
-        a.icone(iconeDe(t), bx + 22 + ic * .2, yy + (bh - ic) / 2 + ic * .2, ic * .6, COR.escuro);
-        const inteiro = f => { const b = f(20, 24); return b.ls.at(-1).endsWith('…') ? f(17, 12) : b; };   // texto longo: letra um pouco menor em vez de cortar
-        const tx = bx + ic + 42, tw = bw - ic - 62, m = /^([^:]{3,30}):\s*(.+)$/.exec(t);
-        if (m) {
-          const r = a.caber(m[1], { larg: tw, max: 26, min: 18, peso: 600, nl: 1 });
-          const v = inteiro((min, folga) => a.paragrafo(m[2].charAt(0).toUpperCase() + m[2].slice(1), { larg: tw, alt: bh - r.h - folga, max: st ? 42 : 36, min, peso: 800, entre: 1.16 }));
-          const y0 = yy + (bh - r.h - v.h - 4) / 2; a.bloco(v, tx, a.bloco(r, tx, y0, COR.lima) + 4, COR.branco);
-        } else { const v = inteiro((min, folga) => a.caber(t, { larg: tw, alt: bh - folga, max: st ? 38 : 32, min, peso: 700, entre: 1.16 })); a.bloco(v, tx, yy + (bh - v.h) / 2, COR.branco); }
-      });
-    },
-  },
-  {
-    id: 'comercial', nome: 'Oferta comercial', resumo: 'Ficha completa para enviar ao cliente', campos: ['impacto', 'desc', 'specs'],
-    desenhar(a) {
-      const { W, H, topo, d } = a, q = a.id === '1080x1080'; let st = a.id === '1080x1920';
-      a.fundo(COR.verde, '#15B552', W / 2, 0, W);
-      const yc = a.contato(), lh = a.logo(W / 2, topo, q ? 180 : 220, 'center');
-      const imp = a.caber(caixaAlta(d.e.impacto), { larg: W - 2 * M, alt: q ? 118 : 190, max: q ? 58 : 84, min: 36, peso: 900, nl: 2, eq: true, entre: 1.04 });
-      let y = a.bloco(imp, W / 2, topo + lh + (q ? 18 : 32), COR.branco, 'center') + (q ? 18 : 30);
-      const hc = q ? 70 : 92, yb = yc - (q ? 22 : 36) - hc;
-      a.cta('SOLICITE SEU ORÇAMENTO', M, yb, W - 2 * M, hc, q ? 34 : 42);
-      let fim = yb - (q ? 16 : 26);
-      const sp = d.e.specs.slice(0, 3), hs = q ? 92 : 122;
-      if (d.e.preco || d.e.extra) { const t = [d.e.preco, d.e.extra].filter(Boolean).join('  ·  '), ht = a.caber(t, { larg: W - 2 * M - 56, max: 34, min: 22, peso: 700, nl: 2 }).h + 32; a.ret(M, fim - ht, W - 2 * M, ht, 20, COR.escuro); a.extra(M, fim - ht, W - 2 * M); fim -= ht + 16; }
-      if (sp.length) {
-        const g = 20, w = (W - 2 * M - g * (sp.length - 1)) / sp.length; fim -= hs;
-        sp.forEach(([k, v], i) => {
-          const x = M + i * (w + g); a.ret(x, fim, w, hs, 24, COR.escuro);
-          const r = a.caber(k, { larg: w - 32, max: 22, min: 15, peso: 600, nl: 1 }), b = a.caber(v, { larg: w - 32, max: q ? 34 : 42, min: 20, peso: 900, nl: 1 });
-          const y0 = fim + (hs - r.h - b.h) / 2; a.bloco(b, x + w / 2, a.bloco(r, x + w / 2, y0, COR.lima, 'center'), COR.branco, 'center');
-        });
-        fim -= q ? 16 : 22;
+      const { W, H, d } = a, q = a.id === '1080x1080', esc = a.escuro, yc = H - a.base - a.hRodape, px = 40, py = a.topo - 22, ph = yc - 34 - py, pw = W - 2 * px, X = 84, L = W - 2 * X;
+      const [c1, c2, ct, bola] = esc ? [COR.verde2, COR.escuro, COR.escuro, COR.verde2] : [COR.escuro, COR.branco, COR.branco, COR.lima];
+      a.fundo(COR.escuro, '#0E5A30', W * .7, H * .45, W * .9);
+      a.borrao(W * .6, py - 14, q ? 230 : 280, .5);
+      // camadas: branco, lima (ou verde) e o painel
+      a.placa(px + 190, py + 120, pw - 176, ph - 100, COR.branco, [0, 90, 54, 0]); a.placa(px, py, pw, ph, esc ? COR.verde : COR.lima, [0, 120, 90, 60]);
+      a.placa(px + 14, py + 14, pw - 28, ph - 28, esc ? a.grad(py, ph, '#C4EC3C', '#9CCB14') : a.grad(py, ph, '#00AC45', '#007E31'), [0, 150, 60, 96]);
+      a.borrao(-26, py + ph + 6, q ? 240 : 320, -.6); a.borrao(W + 34, py + ph * .42, q ? 200 : 250, .9);
+      let y;
+      if (esc) { a.placa(px + 14, py + 14, 292, q ? 92 : 104, COR.escuro, [0, 0, 40, 0]); a.logo(X, py + 14 + ((q ? 92 : 104) - 190 * (d.logo ? d.logo.naturalHeight / d.logo.naturalWidth : .25)) / 2, 190); y = py + 14 + (q ? 92 : 104); }
+      else { y = a.topo + (q ? 12 : 22); y += a.logo(X, y, q ? 190 : 214); }
+      a.pilula('Ref. ' + d.p.c, W - X - 46, a.topo + (q ? 12 : 22), { alinh: 'right', px: q ? 22 : 24, h: q ? 44 : 48 });
+      y = a.linha(d.p.selo, X, y + (q ? 30 : 48), esc ? COR.verde2 : COR.escuro, q ? 24 : 28) + (q ? 18 : 24);
+      y = a.duas(a.titulo({ larg: L, alt: q ? 170 : 290, max: q ? 78 : 104, min: 38 }), X, y, c1, c2) + (q ? 26 : 40);
+      const fim = a.preco(X, py + ph - (q ? 40 : 54), L, q ? 16 : 24, esc ? { fundo: COR.escuro, cor: COR.lima } : {}), f = d.foto, larga = f && f.sw / f.sh > 1.35, { v, resto, ps } = a.dado(), R = q ? 78 : 98;
+      if (larga) {   // peça larga: texto em cima, foto na largura toda
+        if (d.e.chamada) y = a.texto(a.caber(d.e.chamada, { larg: L, max: q ? 27 : 32, min: 24, peso: 600, nl: 3, eq: true, entre: 1.3 }), X, y, ct) + (q ? 18 : 28);
+        const sel = v && fim - y - 60 > R * 2.4, s = (sel ? resto : ps).join(' · '); if (s) y = a.texto(a.caber(s, { larg: L, max: q ? 24 : 28, min: 19, peso: 800, nl: 1 }), X, y, ct) + 10;
+        a.produto(X - 26, y + 14, L + 52, fim - y - 14, { max: 1.7 }); if (sel) a.selo(v, X + R - 10, y + R + 22, R); return a.contato();
       }
-      const hh = fim - y; st = st && hh > 760; const esc = d.foto && d.foto.escura;
-      a.ret(M, y, W - 2 * M, hh, 40, COR.escuro);
-      // havendo altura (Stories), foto sobre o texto; senão, foto à esquerda
-      const pw = st ? W - 2 * M - 40 : 430, ph = st ? hh * .56 : hh - 40;
-      a.ret(M + 20, y + 20, pw, ph, 28, esc ? '#4FC77C' : COR.verde2);
-      a.produto(M + 52, y + 44, pw - 64, ph - 56);
-      const tx = st ? M + 44 : M + pw + 56, tw = W - M - 40 - tx, ty = st ? y + ph + 48 : y + 20, th = st ? hh - ph - 76 : hh - 40;
-      const px = q ? 20 : 24, hp = px * 2.1, nm = a.caber(d.e.nome, { larg: tw, alt: th * .46, max: q ? 38 : 46, min: 26, peso: 800, nl: 5, entre: 1.1 });
-      const ds = a.paragrafo(d.e.desc, { larg: tw, alt: th - hp - nm.h - 40, max: q ? 28 : 34, min: q ? 22 : 25, peso: 500, entre: 1.32, nl: 9 });
-      let yy = ty + Math.max(0, (th - hp - nm.h - ds.h - 36) / 2);
-      a.pilula('Ref. ' + d.p.c, tx, yy, { px, fundo: COR.lima, cor: COR.escuro, larg: tw }); yy += hp + 18;
-      yy = a.bloco(nm, tx, yy, COR.branco) + 18;
-      a.bloco(ds, tx, yy, '#D5E9DC');
+      const cw = L * .4, by = y; let yy = y;
+      a.produto(X + cw + 8, by - (q ? 6 : 10), W - 34 - X - cw - 8, fim - by + (q ? 6 : 10), { max: 1.7 });
+      const rs = v ? Math.min(R, (fim - y) * .19) * 2 + 26 : 60;   // o selo tem lugar reservado
+      const ch = (reserva, min) => a.caber(d.e.chamada, { larg: cw, alt: Math.max(120, fim - y - rs - reserva), max: q ? 27 : 33, min, peso: 600, nl: 9, entre: 1.3 });
+      let bc = d.e.chamada && ch(q ? 70 : 100, 22); if (bc && bc.ls.at(-1).endsWith('…')) bc = ch(10, 18);   // sem espaço, a lista cede lugar à frase
+      if (bc) yy = a.texto(bc, X, yy, ct) + (q ? 24 : 36);
+      const lp = q ? 24 : 28, its = (v ? resto : ps).slice(0, Math.max(0, Math.floor((fim - yy - rs) / (lp * 1.75))));
+      if (its.length) yy = a.pontos(its, X, yy, cw, lp, ct, bola) + 20;
+      if (v) { const r = Math.min(R, (fim - yy) / 2); a.selo(v, X + 26 + r, Math.min(yy + r + (q ? 4 : 18), fim - r), r); }
+      a.contato();
+    },
+  },
+  {
+    id: 'beneficios', nome: 'Diferenciais', resumo: 'Até três motivos para comprar', campos: ['chamada', 'dif', 'sub'],
+    desenhar(a) {
+      const { W, H, d } = a, q = a.id === '1080x1080', L = W - 2 * M, esc = a.escuro, yc = H - a.base - a.hRodape;
+      a.fundo('#008A36', '#00B149', W * .3, H * .6, W * .9); a.borrao(W * .56, a.topo - 30, q ? 220 : 280, .6);
+      let y = a.topoArte(q) + (q ? 32 : 50);
+      y = a.linha(d.p.selo, M, y, COR.escuro, q ? 24 : 28) + (q ? 18 : 24);
+      y = a.duas(a.titulo({ larg: L, alt: q ? 140 : 250, max: q ? 66 : 88, min: 36 }), M, y, COR.escuro, COR.branco) + (q ? 24 : 34);
+      if (d.e.chamada) y = a.texto(a.caber(d.e.chamada, { larg: L, max: q ? 26 : 31, min: 23, peso: 600, nl: 3, eq: true, entre: 1.3 }), M, y, COR.branco) + (q ? 30 : 48);
+      const fim = a.preco(M, yc - (q ? 34 : 44), L, q ? 28 : 40), its = d.e.dif.slice(0, 3), n = its.length, hh = fim - y;
+      // palco do produto e, por cima, o painel dos diferenciais com a camada lima atrás
+      const px = n ? 500 : M, pw = W - M - px + 16;
+      a.placa(n ? 36 : M, y + hh * .12, n ? 520 : L, hh * .88, esc ? a.grad(y, hh, '#C4EC3C', '#9CCB14') : a.grad(y, hh, '#007A30', '#004F20'), [70, 0, 0, 40], 30);
+      if (n) { a.placa(px + 34, y - 16, pw - 10, hh * .6, COR.lima, [0, 70, 0, 0], 30); a.placa(px - 16, y + hh * .5, pw * .6, hh * .5 + 16, esc ? COR.verde : COR.lima, [0, 0, 0, 60], 30); a.placa(px, y, pw, hh, a.grad(y, hh, '#0D4526', '#04190D'), [0, 56, 0, 56], 30); }
+      const sb = d.e.sub ? (q ? 46 : 54) : 0;
+      a.produto(n ? 26 : M + 40, y - (q ? 6 : 14), n ? px + 16 - 26 : L - 80, hh - sb - (q ? 8 : 16), { max: 1.7 });
+      if (sb) { const w = n ? px - 36 - 28 : L - 80, b = a.caber(d.e.sub, { larg: w - 50, alt: sb, max: q ? 22 : 25, min: 17, peso: 800, nl: 2, entre: 1.12, eq: true }); a.bloco(b, (n ? 36 : M + 40) + w / 2 + (n ? 8 : 0), fim - sb - 6 + (sb - b.h) / 2, esc ? COR.escuro : COR.branco, 'center'); }
+      const bx = px + 34, bw = pw - 64, bh = (hh - 24) / Math.max(1, n), ic = Math.min(q ? 72 : 88, bh - 26), tx = bx + ic + 22, tw = bx + bw - tx;
+      its.forEach((t, i) => {
+        const yy = y + 12 + i * bh, c = a.x; if (i) { c.fillStyle = 'rgba(178,222,38,.32)'; c.fillRect(bx, yy, bw, 2); }
+        c.beginPath(); c.arc(bx + ic / 2, yy + bh / 2, ic / 2 - 1.5, 0, 7); c.strokeStyle = COR.lima; c.lineWidth = 3; c.stroke(); a.icone(iconeDe(t), bx + ic * .24, yy + bh / 2 - ic * .26, ic * .52, COR.lima, 1.8);
+        const inteiro = f => { const b = f(23); return b.ls.at(-1).endsWith('…') ? f(18) : b; }, m = /^([^:]{3,30}):\s*(.+)$/.exec(t);
+        if (m) {
+          const r = a.caber(m[1], { larg: tw, max: q ? 22 : 25, min: 17, peso: 600, nl: 1 });
+          const b = inteiro(min => a.paragrafo(m[2].charAt(0).toUpperCase() + m[2].slice(1), { larg: tw, alt: bh - r.h - 14, max: q ? 30 : 34, min, peso: 800, entre: 1.16 }));
+          a.bloco(b, tx, a.bloco(r, tx, yy + (bh - r.h - b.h) / 2, COR.lima), COR.branco);
+        } else { const b = inteiro(min => a.caber(t, { larg: tw, alt: bh - 14, max: q ? 30 : 34, min, peso: 800, entre: 1.16 })); a.bloco(b, tx, yy + (bh - b.h) / 2, COR.branco); }
+      });
+      a.contato();
+    },
+  },
+  {
+    id: 'comercial', nome: 'Oferta comercial', resumo: 'Ficha para enviar ao cliente', campos: ['impacto', 'desc', 'specs'],
+    desenhar(a) {
+      const { W, H, d } = a, q = a.id === '1080x1080', L = W - 2 * M, esc = a.escuro, yc = H - a.base - a.hRodape;
+      a.fundo(COR.escuro, '#0C4A28', W * .25, H * .4, W * .95); a.borrao(W * .56, a.topo - 30, q ? 220 : 280, .6);
+      let y = a.topoArte(q, { fundo: COR.verde, cor: COR.branco }) + (q ? 34 : 54);
+      const ti = d.e.impacto && a.caber(caixaAlta(d.e.impacto), { larg: L, alt: q ? 136 : 220, max: q ? 66 : 90, min: 36, peso: 900, nl: 2, eq: true, entre: 1.04 });
+      if (ti) { const h = ti.ls.length; y = (h > 1 ? a.duas(ti, M, y, COR.branco, COR.lima) : a.texto(ti, M, y, COR.branco)) + (q ? 28 : 44); }
+      // faixa lima com as especificações, encostada no rodapé
+      const sp = d.e.specs.slice(0, 3), hs = sp.length ? (q ? 146 : 188) : 0; let fim = yc - (hs ? hs + 14 : 34);
+      const fp = a.preco(M, fim - (q ? 26 : 36), L, q ? 24 : 34, { fundo: COR.branco }), hh = fp - y, tw = L * .46;
+      // palco que sangra na direita, com o produto saindo dele
+      const sx = M + L * .56, sy = y + hh * .06, sh = hh * .94;
+      a.placa(sx - 22, sy + 40, W - sx + 60, sh - 20, esc ? COR.verde : COR.lima, [0, 0, 0, 80], 26); a.placa(sx, sy, W - sx + 60, sh, esc ? a.grad(sy, sh, '#C4EC3C', '#9CCB14') : a.grad(sy, sh, '#00AC45', '#007A30'), [90, 0, 0, 60], 26);
+      a.produto(M + tw + 14, y - (q ? 6 : 14), W - 30 - M - tw - 14, hh - (q ? 6 : 10), { max: 1.7 });
+      const s = a.caber(d.p.selo, { larg: tw, max: q ? 23 : 27, min: 18, peso: 700, nl: 1 }), nm = a.caber(d.e.nome, { larg: tw - 44, alt: hh * .46, max: q ? 38 : 48, min: 25, peso: 900, nl: 5, entre: 1.1 }), hn = nm.h + (q ? 28 : 36);
+      const pd = min => a.paragrafo(d.e.desc, { larg: tw, alt: hh - s.h - hn - 40, max: q ? 26 : 31, min, peso: 500, entre: 1.36, nl: 10 });
+      let ds = d.e.desc ? pd(q ? 22 : 26) : { ls: [], h: 0, px: 20, peso: 500, entre: 1 }; if (ds.ls.at(-1)?.endsWith('…')) ds = pd(19);
+      if (ds.ls.at(-1)?.endsWith('…')) ds = { ls: [], h: 0, px: 20, peso: 500, entre: 1 };   // nunca corta no meio: o nome já identifica
+      let yy = y + Math.max(0, (hh - s.h - hn - ds.h - 34) / 2); yy = a.bloco(s, M, yy, COR.lima) + 12;
+      a.placa(M, yy, tw, hn, esc ? COR.verde : COR.lima, [0, 28, 0, 0], 16); a.bloco(nm, M + 22, yy + (hn - nm.h) / 2, esc ? COR.branco : COR.escuro); a.bloco(ds, M, yy + hn + 22, '#E4F1E8');
+      if (hs) {
+        a.rasgo(fim, COR.lima, 3); const w = L / sp.length;
+        sp.forEach(([k, v], i) => {
+          const x = M + i * w, ic = q ? 60 : 76, by = fim + (hs - 6) / 2, c = a.x, tx = x + ic + 18, lw = w - ic - 34; if (i) { c.fillStyle = 'rgba(6,40,22,.28)'; c.fillRect(x - 14, by - hs * .28, 2, hs * .56); }
+          c.beginPath(); c.arc(x + ic / 2, by, ic / 2, 0, 7); c.fillStyle = COR.escuro; c.fill(); a.icone(iconeDe(k), x + ic * .23, by - ic * .27, ic * .54, COR.lima, 1.9);
+          const uma = (s, op, mn) => { const b = a.caber(s, { ...op, larg: lw, nl: 1, min: mn }); return a.x.measureText(b.ls[0]).width <= lw && !b.ls[0].endsWith('…') ? b : a.caber(s, { ...op, larg: lw, nl: 2 }); };
+          const r = uma(k, { max: q ? 21 : 23, min: 17, peso: 700, entre: 1.1 }, 20), b = uma(v, { max: q ? 36 : 44, min: 19, peso: 900, entre: 1.05, alt: hs - r.h - 20 }, 30);
+          a.bloco(b, tx, a.bloco(r, tx, by - (r.h + b.h) / 2, COR.verde2), COR.escuro);
+        });
+      }
+      a.contato();
     },
   },
 ];
