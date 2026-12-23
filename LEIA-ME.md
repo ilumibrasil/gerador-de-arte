@@ -7,7 +7,7 @@ Ferramenta para representantes criarem artes com os dados e as fotos oficiais do
 - Gerador: https://ilumibrasil.github.io/gerador-de-arte/ (GitHub Pages deste repositório, ramo `main`, pasta raiz)
 - Banco de Produtos: https://ilumibrasil.github.io/banco-de-produtos/
 
-Nada muda no banco. O gerador só lê o `index.html` dele a cada abertura: produto, foto ou ficha que mudar lá muda aqui. No topo deve aparecer "Conectado".
+Nada muda no banco. O gerador só lê o `index.html` dele a cada abertura: produto, foto ou ficha que mudar lá muda aqui. Se o banco não abrir, a tela avisa e oferece "Tentar de novo".
 
 O endereço do banco está em `BANCO_URL`, no `config.js`. Se o banco mudar para outro domínio, ajuste ali; o servidor dele precisa liberar a leitura (CORS).
 
@@ -45,7 +45,7 @@ Em `templates.js`, acrescente um item à lista `TEMPLATES`:
 { id: 'novo', nome: 'Nome do modelo', resumo: 'Frase curta', campos: ['chamada'], desenhar(a) { /* ... */ } }
 ```
 
-`campos` define o que o representante pode editar: `chamada`, `impacto`, `sub` (dados técnicos), `desc`, `dif`, `specs`. O modelo aparece sozinho na tela e em "Gerar os 3", cujo texto deve ser ajustado em `index.html` e `app.js`. O banco não é tocado.
+`campos` define o que o representante pode editar: `chamada`, `impacto`, `sub` (dados técnicos), `desc`, `dif`, `specs`. O modelo aparece sozinho na tela e em "Gerar os 3 modelos", cujo texto deve ser ajustado em `index.html` e `app.js`. O banco não é tocado.
 
 Ao alterar um arquivo `.js`, aumente o número `?v=` no fim do `index.html` para os celulares carregarem a versão nova.
 

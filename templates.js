@@ -193,10 +193,10 @@ class Arte {
     } else { const b = this.caber(preco || extra, { larg: w - 2 * m, alt: h - 16, max: preco ? 56 : 34, min: 20, peso: preco ? 900 : 700, nl: 2, entre: 1.1 }); this.bloco(b, x + w / 2, y + (h - b.h) / 2, cor, 'center'); }
     return y - vao;
   }
-  /* Cabeçalho igual em todos os modelos: logotipo à esquerda, referência à direita. Devolve a base. */
+  /* Cabeçalho igual em todos os modelos: logotipo à esquerda, código à direita. Devolve a base. */
   topoArte(q, ref = {}) {
     const lh = this.logo(M, this.topo, q ? 190 : this.st ? 250 : 220), px = q ? 22 : this.st ? 28 : 24;
-    this.pilula('Ref. ' + this.d.p.c, this.W - M, this.topo + (lh - px * 2) / 2, { alinh: 'right', px, h: px * 2, ...ref }); return this.topo + lh;
+    this.pilula('Código ' + this.d.p.c, this.W - M, this.topo + (lh - px * 2) / 2, { alinh: 'right', px, h: px * 2, ...ref }); return this.topo + lh;
   }
   /* Bloco de texto com altura óptica: y é o topo das letras, devolve a base delas (sem a entrelinha). */
   texto(b, x, y, cor, alinh) { const s = b.px * (b.entre - .72) / 2; this.bloco(b, x, y - s, cor, alinh); return y + b.h - 2 * s; }
@@ -269,7 +269,7 @@ const TEMPLATES = [
       const { W, H, d } = a, q = a.id === '1080x1080', st = a.st, esc = a.escuro, yc = H - a.base - a.hRodape, px = 40, py = a.topo - 22, ph = yc - 34 - py, pw = W - 2 * px, X = 84, L = W - 2 * X;
       const [c1, c2, ct, bola] = esc ? [COR.verde2, COR.escuro, COR.escuro, COR.verde2] : [COR.escuro, COR.branco, COR.branco, COR.lima];
       a.fundo(COR.escuro, '#0E5A30', W * .7, H * .45, W * .9);
-      a.borrao(W * (st ? .53 : .57), st ? 70 : py - 14, q ? 230 : st ? 360 : 280, .5);
+      a.borrao(W * (st ? .49 : .53), st ? 70 : py - 14, q ? 230 : st ? 360 : 280, .5);
       // camadas: branco, lima (ou verde) e o painel
       a.placa(px + 190, py + 120, pw - 176, ph - 100, COR.branco, [0, 90, 54, 0]); a.placa(px, py, pw, ph, esc ? COR.verde : COR.lima, [0, 120, 90, 60]);
       a.placa(px + 14, py + 14, pw - 28, ph - 28, esc ? a.grad(py, ph, '#C4EC3C', '#9CCB14') : a.grad(py, ph, '#00AC45', '#007E31'), [0, 150, 60, 96]);
@@ -277,7 +277,7 @@ const TEMPLATES = [
       let y;
       if (esc) { a.placa(px + 14, py + 14, 292, q ? 92 : 104, COR.escuro, [0, 0, 40, 0]); a.logo(X, py + 14 + ((q ? 92 : 104) - 190 * (d.logo ? d.logo.naturalHeight / d.logo.naturalWidth : .25)) / 2, 190); y = py + 14 + (q ? 92 : 104); }
       else { y = a.topo + (q ? 12 : 22); y += a.logo(X, y, q ? 190 : st ? 240 : 214); }
-      a.pilula('Ref. ' + d.p.c, W - X - 46, a.topo + (q ? 12 : 22), { alinh: 'right', px: q ? 22 : st ? 28 : 24, h: q ? 44 : st ? 56 : 48 });
+      a.pilula('Código ' + d.p.c, W - X - 46, a.topo + (q ? 12 : 22), { alinh: 'right', px: q ? 22 : st ? 28 : 24, h: q ? 44 : st ? 56 : 48 });
       y = a.linha(d.p.selo, X, y + (q ? 30 : st ? 72 : 48), esc ? COR.verde2 : COR.escuro, q ? 24 : st ? 34 : 28) + (q ? 18 : st ? 30 : 24);
       y = a.duas(a.titulo({ larg: L, alt: q ? 170 : st ? 350 : 290, max: q ? 78 : st ? 116 : 104, min: 38 }), X, y, c1, c2) + (q ? 26 : st ? 56 : 40);
       const fim = a.preco(X, py + ph - (q ? 40 : 54), L, q ? 16 : 24, esc ? { fundo: COR.escuro, cor: COR.lima } : {}), f = d.foto, larga = f && f.sw / f.sh > 1.35, { v, resto, ps } = a.dado(), R = q ? 78 : st ? 124 : 98;
@@ -302,7 +302,7 @@ const TEMPLATES = [
     id: 'beneficios', nome: 'Diferenciais', resumo: 'Até três motivos para comprar', campos: ['chamada', 'dif', 'sub'],
     desenhar(a) {
       const { W, H, d } = a, q = a.id === '1080x1080', L = W - 2 * M, st = a.st, esc = a.escuro, yc = H - a.base - a.hRodape;
-      a.fundo('#008A36', '#00B149', W * .3, H * .6, W * .9); a.borrao(W * (st ? .53 : .57), st ? 70 : a.topo - 30, q ? 220 : st ? 360 : 280, .6);
+      a.fundo('#008A36', '#00B149', W * .3, H * .6, W * .9); a.borrao(W * (st ? .49 : .53), st ? 70 : a.topo - 30, q ? 220 : st ? 360 : 280, .6);
       let y = a.topoArte(q) + (q ? 32 : st ? 78 : 50);
       y = a.linha(d.p.selo, M, y, COR.escuro, q ? 24 : st ? 34 : 28) + (q ? 18 : st ? 30 : 24);
       y = a.duas(a.titulo({ larg: L, alt: q ? 140 : st ? 330 : 250, max: q ? 66 : st ? 108 : 88, min: 36 }), M, y, COR.escuro, COR.branco) + (q ? 24 : st ? 48 : 34);
@@ -333,7 +333,7 @@ const TEMPLATES = [
     id: 'comercial', nome: 'Oferta comercial', resumo: 'Ficha para enviar ao cliente', campos: ['impacto', 'desc', 'specs'],
     desenhar(a) {
       const { W, H, d } = a, q = a.id === '1080x1080', L = W - 2 * M, st = a.st, esc = a.escuro, yc = H - a.base - a.hRodape;
-      a.fundo(COR.escuro, '#0C4A28', W * .25, H * .4, W * .95); a.borrao(W * (st ? .53 : .57), st ? 70 : a.topo - 30, q ? 220 : st ? 360 : 280, .6);
+      a.fundo(COR.escuro, '#0C4A28', W * .25, H * .4, W * .95); a.borrao(W * (st ? .49 : .53), st ? 70 : a.topo - 30, q ? 220 : st ? 360 : 280, .6);
       let y = a.topoArte(q, { fundo: COR.verde, cor: COR.branco }) + (q ? 34 : st ? 84 : 54);
       const ti = d.e.impacto && a.caber(caixaAlta(d.e.impacto), { larg: L, alt: q ? 136 : st ? 250 : 220, max: q ? 66 : st ? 104 : 90, min: 36, peso: 900, nl: 2, eq: true, entre: 1.04 });
       if (ti) { const h = ti.ls.length; y = (h > 1 ? a.duas(ti, M, y, COR.branco, COR.lima) : a.texto(ti, M, y, COR.branco)) + (q ? 28 : st ? 76 : 44); }
